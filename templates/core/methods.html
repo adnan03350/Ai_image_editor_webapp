@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Select Method - AI Image Editor{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-12">
+    <!-- Hero Section -->
+    <div class="text-center mb-16 hero-gradient rounded-3xl p-12 backdrop-blur-xl">
+        <h1 class="text-6xl font-extrabold mb-6 text-gradient font-['Poppins'] tracking-tight">
+            AI-Powered Image Editor
+        </h1>
+        <p class="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto mb-8 leading-relaxed">
+            Choose a processing method to transform your images with cutting-edge AI technology.
+        </p>
+    </div>
+    
+    <!-- Method Selection Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12" id="methods-grid">
+        <!-- Super Resolution -->
+        <a href="{% url 'core:method_detail' 'super_resolution' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="super_resolution">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-search-plus text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Super Resolution</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance image resolution up to 4x using Real-ESRGAN AI model. Perfect for upscaling photos while preserving detail.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Colorization -->
+        <a href="{% url 'core:method_detail' 'colorize' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="colorize">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-palette text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">AI Colorization</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Add realistic colors to black-and-white photos using DeOldify GAN model. Natural skin tones and vibrant backgrounds.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Photo Restoration -->
+        <a href="{% url 'core:method_detail' 'photo_restoration' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="photo_restoration">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-brush text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Photo Restoration</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Restore old damaged photos using LaMa and GFPGAN. Remove scratches, cracks, and enhance faces naturally.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Colorize & Restore -->
+        <a href="{% url 'core:method_detail' 'colorize_restore' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="colorize_restore">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-magic text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Colorize & Restore</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Complete restoration: remove damage, enhance faces, AND add realistic colors to black-and-white photos in one powerful pipeline.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Face Enhancement -->
+        <a href="{% url 'core:method_detail' 'face_enhance' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="face_enhance">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-smile text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Face Enhancement</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance facial features using GFPGAN. Improve clarity, reduce artifacts, and restore facial details.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Background Removal -->
+        <a href="{% url 'core:method_detail' 'remove_background' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="remove_background">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-cut text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Background Removal</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Remove backgrounds from images using U²-Net AI model. Creates transparent backgrounds perfect for product photos and portraits.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Image Denoising -->
+        <a href="{% url 'core:method_detail' 'denoise' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="denoise">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-magic text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Image Denoising</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Remove noise and grain from images to improve quality. Perfect for low-light photos, scanned documents, and old digital images.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Image Sharpening -->
+        <a href="{% url 'core:method_detail' 'sharpen' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="sharpen">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-crosshairs text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Image Sharpening</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance image sharpness and clarity. Improves edge definition and detail visibility for photos that appear slightly blurry.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Compression -->
+        <a href="{% url 'core:method_detail' 'compress' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="compress">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-compress text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Image Compression</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Compress images to reduce file size while maintaining quality. Set target file size or quality level.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+        
+        <!-- Format Conversion -->
+        <a href="{% url 'core:method_detail' 'convert' %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group" data-method="convert">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-exchange-alt text-white text-3xl"></i>
+            </div>
+            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Format Conversion</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Convert images between PNG, JPG, WEBP, TIFF, and BMP formats with quality control.</p>
+            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
+                <span>Learn more</span>
+                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+        </a>
+    </div>
+</div>
+
+<style>
+.method-card {
+    text-decoration: none;
+}
+.method-card:focus {
+    outline: none;
+}
+.method-card.selected {
+    border-color: rgb(129 140 248 / 0.8) !important;
+    border-width: 3px;
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 10px 10px -5px rgb(0 0 0 / 0.04);
+}
+</style>
+
+<script>
+// Highlight selected method when returning from result page
+document.addEventListener('DOMContentLoaded', () => {
+    const selectedMethod = sessionStorage.getItem('selectedMethod');
+    if (selectedMethod) {
+        const methodCard = document.querySelector(`[data-method="${selectedMethod}"]`);
+        if (methodCard) {
+            methodCard.classList.add('selected');
+            // Remove from sessionStorage after highlighting
+            sessionStorage.removeItem('selectedMethod');
+        }
+    }
+});
+</script>
+{% endblock %}

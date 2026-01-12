@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}History - AI Image Editor{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <h1 class="text-4xl font-bold mb-8 text-center bg-gradient-to-r from-blue-500 to-purple-600 bg-clip-text text-transparent">
+        Processing History
+    </h1>
+    
+    {% if page_obj %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for image in page_obj %}
+        <div class="glass-card rounded-xl p-6 hover:scale-105 transition">
+            <div class="mb-4">
+                <img src="{{ image.original_image.url }}" alt="Original" class="w-full h-48 object-cover rounded-lg">
+            </div>
+            <div class="mb-4">
+                <h3 class="font-semibold text-lg mb-2">{{ image.get_process_type_display }}</h3>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                    Status: <span class="font-semibold {% if image.status == 'completed' %}text-green-500{% elif image.status == 'failed' %}text-red-500{% else %}text-yellow-500{% endif %}">
+                        {{ image.get_status_display }}
+                    </span>
+                </p>
+                <p class="text-xs text-gray-500 dark:text-gray-500">{{ image.created_at|date:"M d, Y H:i" }}</p>
+            </div>
+            {% if image.status == 'completed' and image.processed_image %}
+            <div class="flex space-x-2">
+                <a href="{{ image.processed_image.url }}" target="_blank" class="flex-1 text-center px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition">
+                    View
+                </a>
+                <a href="{{ image.processed_image.url }}" download class="flex-1 text-center px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition">
+                    Download
+                </a>
+            </div>
+            {% endif %}
+            {% if image.status == 'failed' and image.error_message %}
+            <p class="text-xs text-red-500 mt-2">{{ image.error_message }}</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Pagination -->
+    <div class="mt-8 flex justify-center">
+        <div class="flex space-x-2">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}" class="px-4 py-2 glass-card rounded-lg hover:bg-opacity-50 transition">
+                Previous
+            </a>
+            {% endif %}
+            <span class="px-4 py-2 glass-card rounded-lg">
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}" class="px-4 py-2 glass-card rounded-lg hover:bg-opacity-50 transition">
+                Next
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="text-center py-16">
+        <p class="text-xl text-gray-600 dark:text-gray-400">No processed images yet.</p>
+        <a href="{% url 'core:dashboard' %}" class="mt-4 inline-block px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-semibold transition">
+            Start Processing
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

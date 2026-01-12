@@ -1,0 +1,391 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ method_info.name }} - AI Image Editor{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-12">
+    <!-- Back Button -->
+    <a href="{% url 'core:dashboard' %}" class="inline-flex items-center text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 mb-8 font-semibold transition-colors">
+        <i class="fas fa-arrow-left mr-2"></i>
+        <span>Back to Methods</span>
+    </a>
+    
+    <!-- Method Header -->
+    <div class="glass-card rounded-3xl p-10 mb-8 shadow-2xl">
+        <div class="flex items-center mb-6">
+            <div class="w-20 h-20 rounded-xl bg-gradient-to-br {{ method_info.gradient }} flex items-center justify-center shadow-lg mr-6">
+                <i class="fas {{ method_info.icon }} text-white text-4xl"></i>
+            </div>
+            <div>
+                <h1 class="text-4xl font-bold text-gray-800 dark:text-gray-200 mb-2">{{ method_info.name }}</h1>
+                <p class="text-lg text-gray-600 dark:text-gray-400">{{ method_info.description }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Upload Section -->
+    <div class="glass-card rounded-3xl p-10 mb-8 shadow-2xl">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-6">Upload Your Image</h2>
+        
+        <div id="upload-area" class="relative border-3 border-dashed border-indigo-300 dark:border-indigo-700 rounded-2xl p-16 text-center hover:border-indigo-500 dark:hover:border-indigo-500 transition-all duration-300 cursor-pointer group bg-gradient-to-br from-indigo-50/50 to-purple-50/50 dark:from-indigo-900/20 dark:to-purple-900/20">
+            <input type="file" id="image-input" accept="image/*" class="hidden">
+            <div class="space-y-6">
+                <div class="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-xl transform group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
+                    <i class="fas fa-image text-white text-4xl"></i>
+                </div>
+                <div>
+                    <p class="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                        Drag & Drop your image here
+                    </p>
+                    <p class="text-lg text-gray-500 dark:text-gray-400 mb-1">
+                        or <span class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline cursor-pointer">click to browse</span>
+                    </p>
+                    <p class="text-sm text-gray-400 dark:text-gray-500 mt-3">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Supports PNG, JPG, WEBP • Max size: 50MB
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="preview-container" class="hidden mt-8 animate-fade-in">
+            <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-4 flex items-center">
+                <i class="fas fa-eye mr-2 text-indigo-500"></i>Image Preview
+            </h3>
+            <div class="relative inline-block rounded-2xl overflow-hidden shadow-2xl">
+                <img id="preview-image" class="max-w-full h-auto rounded-2xl" alt="Preview">
+                <div class="absolute top-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg font-semibold shadow-lg flex items-center">
+                    <i class="fas fa-check-circle mr-2"></i>Ready
+                </div>
+            </div>
+        </div>
+        
+        <!-- Method-specific settings will be added here via JavaScript -->
+        <div id="method-settings" class="hidden mt-8"></div>
+        
+        <button id="process-btn" class="mt-8 w-full py-4 rounded-2xl btn-gradient text-white font-bold text-lg shadow-2xl hover:shadow-3xl transform hover:scale-[1.02] transition-all flex items-center justify-center space-x-3 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            <i class="fas fa-rocket mr-2"></i>
+            <span>Process Image</span>
+            <i class="fas fa-arrow-right ml-2"></i>
+        </button>
+    </div>
+    
+    <!-- Dummy Preview Section -->
+    <div class="glass-card rounded-3xl p-10 shadow-2xl">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-6">Example Preview</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="space-y-4">
+                <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 flex items-center">
+                    <i class="fas fa-image mr-2 text-indigo-500"></i>Input Example
+                </h3>
+                <div class="rounded-2xl overflow-hidden shadow-lg border-2 border-gray-200 dark:border-gray-700 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 aspect-square flex items-center justify-center">
+                    <div class="text-center p-8">
+                        <i class="fas fa-image text-6xl text-gray-400 dark:text-gray-600 mb-4"></i>
+                        <p class="text-gray-500 dark:text-gray-400">Example Input</p>
+                    </div>
+                </div>
+            </div>
+            <div class="space-y-4">
+                <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 flex items-center">
+                    <i class="fas fa-magic mr-2 text-purple-500"></i>Output Example
+                </h3>
+                <div class="rounded-2xl overflow-hidden shadow-lg border-2 border-indigo-300 dark:border-indigo-700 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 aspect-square flex items-center justify-center">
+                    <div class="text-center p-8">
+                        <i class="fas fa-sparkles text-6xl text-indigo-400 dark:text-indigo-600 mb-4"></i>
+                        <p class="text-gray-500 dark:text-gray-400">Processed Output</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        
+        <!-- Method-specific settings will be added here via JavaScript -->
+        <div id="method-settings" class="hidden mt-8"></div>
+        
+        <button id="process-btn" class="mt-8 w-full py-4 rounded-2xl btn-gradient text-white font-bold text-lg shadow-2xl hover:shadow-3xl transform hover:scale-[1.02] transition-all flex items-center justify-center space-x-3 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            <i class="fas fa-rocket mr-2"></i>
+            <span>Process Image</span>
+            <i class="fas fa-arrow-right ml-2"></i>
+        </button>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay" class="hidden fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm z-50 flex items-center justify-center">
+    <div class="glass-card rounded-3xl p-12 shadow-2xl text-center max-w-md mx-4">
+        <div class="loader mx-auto mb-6"></div>
+        <h3 class="text-2xl font-bold mb-3 text-gradient">Processing...</h3>
+        <p class="text-gray-600 dark:text-gray-400">Please wait while we process your image</p>
+        <div class="mt-6 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
+            <div id="loading-progress-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const methodType = '{{ method_type }}';
+const apiEndpoint = '{{ method_info.api_endpoint }}';
+
+// Get CSRF token function (from base.html, but defined here to be sure)
+// Get CSRF token (getCookie function is defined in base.html)
+let csrfToken = '';
+if (typeof getCookie !== 'undefined') {
+    csrfToken = getCookie('csrftoken') || '';
+} else {
+    // Fallback if getCookie is not available
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    csrfToken = getCookie('csrftoken') || '';
+}
+
+// Image upload functionality
+const uploadArea = document.getElementById('upload-area');
+const imageInput = document.getElementById('image-input');
+const previewContainer = document.getElementById('preview-container');
+const previewImage = document.getElementById('preview-image');
+const processBtn = document.getElementById('process-btn');
+
+uploadArea.addEventListener('click', () => imageInput.click());
+uploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadArea.classList.add('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
+});
+uploadArea.addEventListener('dragleave', () => {
+    uploadArea.classList.remove('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
+});
+uploadArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadArea.classList.remove('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
+    const files = e.dataTransfer.files;
+    if (files.length > 0) handleFile(files[0]);
+});
+
+imageInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+    if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+        alert('File size must be less than 50MB');
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        previewImage.src = e.target.result;
+        previewContainer.classList.remove('hidden');
+        processBtn.disabled = false;
+        uploadArea.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+// Process button
+processBtn.addEventListener('click', async () => {
+    if (!imageInput.files[0]) return;
+    
+    processBtn.disabled = true;
+    document.getElementById('loading-overlay').classList.remove('hidden');
+    
+    const formData = new FormData();
+    formData.append('image', imageInput.files[0]);
+    
+    // Add method-specific parameters
+    if (methodType === 'compress') {
+        const quality = document.getElementById('quality-slider')?.value || 85;
+        const targetSize = document.getElementById('target-size')?.value;
+        const sizeUnit = document.getElementById('size-unit')?.value || 'KB';
+        formData.append('quality', quality);
+        if (targetSize) {
+            const sizeInKB = sizeUnit === 'MB' ? parseFloat(targetSize) * 1024 : parseFloat(targetSize);
+            formData.append('target_size_kb', sizeInKB);
+        }
+    } else if (methodType === 'convert') {
+        const targetFormat = document.getElementById('target-format')?.value || 'PNG';
+        const quality = document.getElementById('format-quality-slider')?.value || 90;
+        formData.append('target_format', targetFormat);
+        formData.append('quality', quality);
+    } else if (methodType === 'face_enhance') {
+        const strength = document.getElementById('face-strength-slider')?.value || 1.0;
+        formData.append('face_enhance_strength', strength);
+    }
+    
+    try {
+        const response = await fetch(`/api/ai/${apiEndpoint}/`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrfToken,
+            },
+            credentials: 'same-origin',
+        });
+        
+        // Check if response is JSON before parsing
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            const text = await response.text();
+            console.error('Non-JSON response received (status:', response.status, '):', text.substring(0, 1000));
+            // Try to extract error message from HTML
+            let errorMsg = 'Server returned an error. Status: ' + response.status;
+            const errorMatch = text.match(/<h1[^>]*>([^<]+)<\/h1>/i) || text.match(/<title[^>]*>([^<]+)<\/title>/i);
+            if (errorMatch) {
+                errorMsg += ' - ' + errorMatch[1];
+            }
+            alert(errorMsg + '\n\nCheck browser console (F12) for full details.');
+            throw new Error(errorMsg);
+        }
+        
+        const data = await response.json();
+        
+        if (response.ok && (data.id || data.image_id)) {
+            // Store method type in sessionStorage for back navigation
+            sessionStorage.setItem('selectedMethod', methodType);
+            // Poll for status and redirect when complete
+            const imageId = data.id || data.image_id;
+            pollStatusAndRedirect(imageId, methodType);
+        } else {
+            throw new Error(data.error || data.detail || 'Processing failed');
+        }
+    } catch (error) {
+        document.getElementById('loading-overlay').classList.add('hidden');
+        processBtn.disabled = false;
+        alert('Processing failed: ' + error.message);
+    }
+});
+
+// Poll status and redirect
+function pollStatusAndRedirect(imageId, methodType) {
+    const progressBar = document.getElementById('loading-progress-bar');
+    let progress = 0;
+    const progressInterval = setInterval(() => {
+        progress += Math.random() * 15;
+        if (progress > 90) progress = 90;
+        progressBar.style.width = progress + '%';
+    }, 500);
+    
+    const interval = setInterval(async () => {
+        try {
+            const response = await fetch(`/api/ai/status/${imageId}/`);
+            const data = await response.json();
+            
+            if (data.status === 'completed') {
+                clearInterval(interval);
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+                setTimeout(() => {
+                    window.location.href = `/result/${imageId}/?method=${methodType}`;
+                }, 500);
+            } else if (data.status === 'failed') {
+                clearInterval(interval);
+                clearInterval(progressInterval);
+                document.getElementById('loading-overlay').classList.add('hidden');
+                processBtn.disabled = false;
+                alert('Processing failed: ' + (data.error_message || 'Unknown error'));
+            }
+        } catch (error) {
+            console.error('Error polling status:', error);
+        }
+    }, 2000);
+}
+
+// Load method-specific settings
+if (methodType === 'compress') {
+    const settingsDiv = document.getElementById('method-settings');
+    settingsDiv.innerHTML = `
+        <div class="p-6 rounded-2xl bg-gradient-to-r from-yellow-50 to-amber-50 dark:from-yellow-900/20 dark:to-amber-900/20 border border-yellow-200 dark:border-yellow-800">
+            <div class="space-y-4">
+                <div>
+                    <label class="block mb-3 font-semibold text-gray-800 dark:text-gray-200">
+                        <i class="fas fa-sliders-h mr-2"></i>Quality: <span id="quality-value" class="text-indigo-600 dark:text-indigo-400">85</span>%
+                    </label>
+                    <input type="range" id="quality-slider" min="1" max="100" value="85" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                </div>
+                <div>
+                    <label class="block mb-3 font-semibold text-gray-800 dark:text-gray-200">
+                        <i class="fas fa-weight-hanging mr-2"></i>Target Size (Optional)
+                    </label>
+                    <div class="flex items-center space-x-4">
+                        <input type="number" id="target-size" min="10" max="10000" placeholder="KB" class="flex-1 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border-2 border-indigo-200 dark:border-indigo-700 text-gray-800 dark:text-gray-200">
+                        <select id="size-unit" class="px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border-2 border-indigo-200 dark:border-indigo-700 text-gray-800 dark:text-gray-200">
+                            <option value="KB">KB</option>
+                            <option value="MB">MB</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    settingsDiv.classList.remove('hidden');
+    document.getElementById('quality-slider').addEventListener('input', (e) => {
+        document.getElementById('quality-value').textContent = e.target.value;
+    });
+} else if (methodType === 'convert') {
+    const settingsDiv = document.getElementById('method-settings');
+    settingsDiv.innerHTML = `
+        <div class="p-6 rounded-2xl bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20 border border-indigo-200 dark:border-indigo-800">
+            <div class="space-y-4">
+                <div>
+                    <label class="block mb-3 font-semibold text-gray-800 dark:text-gray-200">
+                        <i class="fas fa-file-export mr-2"></i>Target Format
+                    </label>
+                    <select id="target-format" class="w-full px-4 py-3 rounded-xl bg-white dark:bg-gray-800 border-2 border-indigo-200 dark:border-indigo-700 text-gray-800 dark:text-gray-200">
+                        <option value="PNG">PNG - Lossless Quality</option>
+                        <option value="JPEG">JPEG - Compressed</option>
+                        <option value="WEBP">WEBP - Modern Format (Lossy)</option>
+                        <option value="WEBP_LOSSLESS">WEBP - Lossless</option>
+                        <option value="TIFF">TIFF - High Quality</option>
+                        <option value="BMP">BMP - Bitmap</option>
+                    </select>
+                </div>
+                <div id="format-quality-setting">
+                    <label class="block mb-3 font-semibold text-gray-800 dark:text-gray-200">
+                        <i class="fas fa-sliders-h mr-2"></i>Quality: <span id="format-quality-value" class="text-indigo-600 dark:text-indigo-400">90</span>%
+                    </label>
+                    <input type="range" id="format-quality-slider" min="1" max="100" value="90" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                </div>
+            </div>
+        </div>
+    `;
+    settingsDiv.classList.remove('hidden');
+    const formatSelect = document.getElementById('target-format');
+    const qualitySetting = document.getElementById('format-quality-setting');
+    formatSelect.addEventListener('change', (e) => {
+        qualitySetting.classList.toggle('hidden', e.target.value === 'PNG' || e.target.value === 'WEBP_LOSSLESS' || e.target.value === 'TIFF' || e.target.value === 'BMP');
+    });
+    document.getElementById('format-quality-slider').addEventListener('input', (e) => {
+        document.getElementById('format-quality-value').textContent = e.target.value;
+    });
+} else if (methodType === 'face_enhance') {
+    const settingsDiv = document.getElementById('method-settings');
+    settingsDiv.innerHTML = `
+        <div class="p-6 rounded-2xl bg-gradient-to-r from-pink-50 to-rose-50 dark:from-pink-900/20 dark:to-rose-900/20 border border-pink-200 dark:border-pink-800">
+            <label class="block mb-3 font-semibold text-gray-800 dark:text-gray-200">
+                <i class="fas fa-sliders-h mr-2"></i>Enhancement Strength: <span id="face-strength-value" class="text-indigo-600 dark:text-indigo-400">1.0</span>
+            </label>
+            <input type="range" id="face-strength-slider" min="0.1" max="2.0" step="0.1" value="1.0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+        </div>
+    `;
+    settingsDiv.classList.remove('hidden');
+    document.getElementById('face-strength-slider').addEventListener('input', (e) => {
+        document.getElementById('face-strength-value').textContent = e.target.value;
+    });
+}
+</script>
+{% endblock %}
