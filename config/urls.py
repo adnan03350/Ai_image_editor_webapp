@@ -12,6 +12,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', include(api_urlpatterns)),
     path('auth/', include((users_urlpatterns, 'users'), namespace='users')),
+    path('accounts/', include('allauth.urls')),  # Django allauth URLs
     path('api/ai/', include('ai_services.urls')),
     path('payments/', include('payments.urls')),
     path('', include(('core.urls', 'core'), namespace='core')),
