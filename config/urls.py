@@ -13,6 +13,7 @@ urlpatterns = [
     path('api/auth/', include(api_urlpatterns)),
     path('auth/', include((users_urlpatterns, 'users'), namespace='users')),
     path('api/ai/', include('ai_services.urls')),
+    path('payments/', include('payments.urls')),
     path('', include(('core.urls', 'core'), namespace='core')),
 ]
 

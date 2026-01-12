@@ -16,6 +16,8 @@ from core.models import ProcessedImage
 from core.serializers import ImageUploadSerializer, ProcessedImageSerializer
 from .tasks import process_image
 from .utils import process_image_sync, check_celery_available
+from payments.utils import increment_usage
+from payments.models import Subscription
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,40 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        # Check subscription limits for authenticated users
+        if request.user.is_authenticated:
+            try:
+                subscription = request.user.subscription
+                subscription.reset_monthly_usage()
+                
+                if not subscription.can_process_image():
+                    return Response(
+                        {
+                            'error': 'Monthly limit reached',
+                            'message': 'You have reached your monthly image processing limit. Please upgrade your plan or wait until next month.',
+                            'upgrade_url': '/payments/pricing/'
+                        },
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+            except Subscription.DoesNotExist:
+                # Free tier - check if they've used 5 images
+                # Create a free subscription for tracking
+                subscription = Subscription.objects.create(
+                    user=request.user,
+                    status='active'
+                )
+                subscription.reset_monthly_usage()
+                
+                if not subscription.can_process_image():
+                    return Response(
+                        {
+                            'error': 'Monthly limit reached',
+                            'message': 'You have reached your free tier limit (5 images/month). Please upgrade for unlimited processing.',
+                            'upgrade_url': '/payments/pricing/'
+                        },
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+        
         # Create ProcessedImage instance (user is optional)
         user = request.user if request.user.is_authenticated else None
         processed_image = ProcessedImage.objects.create(
@@ -76,6 +112,10 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
                 request.session['processed_images'] = []
             request.session['processed_images'].append(processed_image.id)
             request.session.save()
+        
+        # Increment usage counter (before processing starts)
+        if request.user.is_authenticated:
+            increment_usage(request.user)
         
         # Try to use Celery if available, otherwise process synchronously
         try:

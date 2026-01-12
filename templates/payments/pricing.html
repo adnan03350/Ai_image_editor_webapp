@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Pricing - AI Image Editor{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-12">
+    <!-- Header -->
+    <div class="text-center mb-16">
+        <h1 class="text-5xl font-extrabold mb-4 text-gradient font-['Poppins']">
+            Choose Your Plan
+        </h1>
+        <p class="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
+            Select the perfect plan for your image editing needs
+        </p>
+    </div>
+
+    <!-- Pricing Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+        {% for plan in plans %}
+        <div class="{% if plan.is_popular %}ring-4 ring-indigo-500 scale-105{% endif %} glass-card rounded-2xl p-8 hover:shadow-2xl transition-all duration-300 border-2 {% if plan.is_popular %}border-indigo-400{% else %}border-transparent{% endif %}">
+            {% if plan.is_popular %}
+            <div class="bg-indigo-500 text-white text-sm font-bold py-1 px-3 rounded-full inline-block mb-4">
+                Most Popular
+            </div>
+            {% endif %}
+            
+            <h3 class="text-2xl font-bold mb-2 text-gray-800 dark:text-gray-200">{{ plan.name }}</h3>
+            <div class="mb-6">
+                <span class="text-4xl font-extrabold text-gray-900 dark:text-white">${{ plan.price }}</span>
+                <span class="text-gray-600 dark:text-gray-400">/{{ plan.interval }}</span>
+            </div>
+            
+            {% if plan.description %}
+            <p class="text-gray-600 dark:text-gray-400 mb-6">{{ plan.description }}</p>
+            {% endif %}
+            
+            <ul class="space-y-3 mb-8">
+                {% for feature in plan.features %}
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                    <span class="text-gray-700 dark:text-gray-300">{{ feature }}</span>
+                </li>
+                {% endfor %}
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                    <span class="text-gray-700 dark:text-gray-300">
+                        {% if plan.max_images_per_month == 0 %}
+                            Unlimited images/month
+                        {% else %}
+                            {{ plan.max_images_per_month }} images/month
+                        {% endif %}
+                    </span>
+                </li>
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                    <span class="text-gray-700 dark:text-gray-300">
+                        Max image size: {{ plan.max_image_size_mb }}MB
+                    </span>
+                </li>
+                {% if not plan.watermark %}
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                    <span class="text-gray-700 dark:text-gray-300">No watermark</span>
+                </li>
+                {% endif %}
+                {% if plan.priority_processing %}
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                    <span class="text-gray-700 dark:text-gray-300">Priority processing</span>
+                </li>
+                {% endif %}
+                {% if plan.api_access %}
+                <li class="flex items-start">
+                    <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                    <span class="text-gray-700 dark:text-gray-300">API access</span>
+                </li>
+                {% endif %}
+            </ul>
+            
+            {% if user_subscription and user_subscription.plan.id == plan.id and user_subscription.is_active %}
+            <button class="w-full bg-green-500 text-white py-3 px-6 rounded-lg font-semibold hover:bg-green-600 transition-colors">
+                <i class="fas fa-check-circle mr-2"></i>Current Plan
+            </button>
+            {% else %}
+            <a href="{% url 'payments:checkout' plan.id %}" class="block w-full bg-indigo-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-indigo-700 transition-colors text-center">
+                {% if plan.price == 0 %}Get Started{% else %}Subscribe Now{% endif %}
+            </a>
+            {% endif %}
+        </div>
+        {% empty %}
+        <div class="col-span-3 text-center py-12">
+            <p class="text-gray-600 dark:text-gray-400">No plans available at the moment.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Free Plan Info -->
+    <div class="glass-card rounded-2xl p-8 text-center">
+        <h3 class="text-2xl font-bold mb-4 text-gray-800 dark:text-gray-200">Free Plan</h3>
+        <p class="text-gray-600 dark:text-gray-400 mb-4">
+            All users get 5 free image processes per month. No credit card required!
+        </p>
+        <ul class="space-y-2 mb-6 inline-block text-left">
+            <li class="flex items-start">
+                <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                <span class="text-gray-700 dark:text-gray-300">5 images/month</span>
+            </li>
+            <li class="flex items-start">
+                <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                <span class="text-gray-700 dark:text-gray-300">All AI features</span>
+            </li>
+            <li class="flex items-start">
+                <i class="fas fa-check text-green-500 mr-2 mt-1"></i>
+                <span class="text-gray-700 dark:text-gray-300">Watermarked output</span>
+            </li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Manage Subscription - AI Image Editor{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-12">
+    <h1 class="text-4xl font-extrabold mb-8 text-gradient font-['Poppins']">Manage Subscription</h1>
+
+    {% if subscription %}
+    <div class="glass-card rounded-2xl p-8 mb-8">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200">
+                    {% if subscription.plan %}{{ subscription.plan.name }}{% else %}Free Plan{% endif %}
+                </h2>
+                <p class="text-gray-600 dark:text-gray-400 mt-2">
+                    Status: 
+                    <span class="{% if subscription.is_active %}text-green-500{% else %}text-red-500{% endif %} font-semibold">
+                        {{ subscription.get_status_display }}
+                    </span>
+                </p>
+            </div>
+            {% if subscription.is_active %}
+            <span class="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 px-4 py-2 rounded-full text-sm font-semibold">
+                Active
+            </span>
+            {% else %}
+            <span class="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 px-4 py-2 rounded-full text-sm font-semibold">
+                Inactive
+            </span>
+            {% endif %}
+        </div>
+
+        {% if subscription.plan %}
+        <div class="grid grid-cols-2 gap-6 mb-6">
+            <div>
+                <p class="text-sm text-gray-600 dark:text-gray-400">Current Period</p>
+                <p class="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                    {% if subscription.current_period_start %}
+                        {{ subscription.current_period_start|date:"M d, Y" }} - 
+                        {{ subscription.current_period_end|date:"M d, Y" }}
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </p>
+            </div>
+            <div>
+                <p class="text-sm text-gray-600 dark:text-gray-400">Monthly Usage</p>
+                <p class="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                    {{ subscription.images_processed_this_month }} 
+                    {% if subscription.plan.max_images_per_month == 0 %}
+                        / Unlimited
+                    {% else %}
+                        / {{ subscription.plan.max_images_per_month }}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        {% if subscription.cancel_at_period_end %}
+        <div class="bg-yellow-100 dark:bg-yellow-900 border border-yellow-400 text-yellow-800 dark:text-yellow-200 px-4 py-3 rounded-lg mb-6">
+            <p class="font-semibold">Subscription will be canceled at the end of the current period.</p>
+            <p class="text-sm mt-1">Your access will continue until {{ subscription.current_period_end|date:"F d, Y" }}.</p>
+        </div>
+        {% endif %}
+
+        <div class="flex gap-4">
+            {% if subscription.cancel_at_period_end %}
+            <form method="post" class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reactivate">
+                <button type="submit" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                    <i class="fas fa-undo mr-2"></i>Reactivate Subscription
+                </button>
+            </form>
+            {% else %}
+            <form method="post" class="inline" onsubmit="return confirm('Are you sure you want to cancel your subscription? You will continue to have access until the end of the current period.');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="cancel">
+                <button type="submit" class="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors">
+                    <i class="fas fa-times mr-2"></i>Cancel Subscription
+                </button>
+            </form>
+            {% endif %}
+
+            {% if portal_session %}
+            <a href="{{ portal_session.url }}" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors inline-block">
+                <i class="fas fa-cog mr-2"></i>Manage in Stripe Portal
+            </a>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="text-center py-8">
+            <p class="text-gray-600 dark:text-gray-400 mb-6">You're currently on the free plan.</p>
+            <a href="{% url 'payments:pricing' %}" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors inline-block">
+                View Plans
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Payment History -->
+    <div class="glass-card rounded-2xl p-8">
+        <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-gray-200">Payment History</h2>
+        {% if subscription.payments.all %}
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-gray-300 dark:border-gray-700">
+                        <th class="text-left py-3 px-4 text-gray-700 dark:text-gray-300">Date</th>
+                        <th class="text-left py-3 px-4 text-gray-700 dark:text-gray-300">Amount</th>
+                        <th class="text-left py-3 px-4 text-gray-700 dark:text-gray-300">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for payment in subscription.payments.all|slice:":10" %}
+                    <tr class="border-b border-gray-200 dark:border-gray-800">
+                        <td class="py-3 px-4 text-gray-600 dark:text-gray-400">
+                            {{ payment.created_at|date:"M d, Y" }}
+                        </td>
+                        <td class="py-3 px-4 text-gray-800 dark:text-gray-200 font-semibold">
+                            ${{ payment.amount }} {{ payment.currency|upper }}
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-3 py-1 rounded-full text-sm font-semibold
+                                {% if payment.status == 'succeeded' %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200
+                                {% elif payment.status == 'failed' %}bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200
+                                {% else %}bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200{% endif %}">
+                                {{ payment.get_status_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-gray-600 dark:text-gray-400 text-center py-8">No payment history available.</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="glass-card rounded-2xl p-8 text-center">
+        <p class="text-gray-600 dark:text-gray-400 mb-6">You don't have an active subscription.</p>
+        <a href="{% url 'payments:pricing' %}" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors inline-block">
+            View Plans
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
