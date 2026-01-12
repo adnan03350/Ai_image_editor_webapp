@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ai-image-editor
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: DEBUG
+        value: False
+      - key: PORT
+        fromService:
+          type: web
+          name: ai-image-editor
+          property: port
+    buildCommand: ""
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 300 config.wsgi:application
+
+databases:
+  - name: ai-image-editor-db
+    databaseName: ai_image_editor
+    user: postgres

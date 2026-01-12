@@ -48,5 +48,5 @@ RUN python manage.py collectstatic --noinput || true
 # Expose port
 EXPOSE 8000
 
-# Run Gunicorn
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "300", "config.wsgi:application"]
+# Run Gunicorn (supports PORT environment variable for cloud platforms)
+CMD gunicorn --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 300 config.wsgi:application
