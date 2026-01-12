@@ -79,7 +79,27 @@ This will create the necessary tables for django-allauth.
    - **Display name**: "AI Image Editor"
 4. Click "Save"
 
-## Step 8: Add Social Application in Django Admin
+## Step 8: Add Social Application
+
+### Option A: Using Management Command (Recommended)
+
+1. Set environment variables in your `.env` file:
+   ```env
+   GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com
+   GOOGLE_OAUTH_CLIENT_SECRET=your-client-secret
+   ```
+
+2. Run the setup command:
+   ```bash
+   python manage.py setup_google_oauth
+   ```
+
+   Or provide credentials directly:
+   ```bash
+   python manage.py setup_google_oauth --client-id "your-client-id" --client-secret "your-secret"
+   ```
+
+### Option B: Using Django Admin
 
 1. Go to `/admin/socialaccount/socialapp/`
 2. Click "Add social application"

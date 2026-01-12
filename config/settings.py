@@ -245,6 +245,8 @@ ACCOUNT_ADAPTER = 'users.adapters.CustomAccountAdapter'
 SOCIALACCOUNT_ADAPTER = 'users.adapters.CustomSocialAccountAdapter'
 
 # Social Account Settings
+# Note: Google OAuth credentials are configured in Django Admin under Social Applications
+# Go to /admin/socialaccount/socialapp/ to add your Google OAuth credentials
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'SCOPE': [
@@ -254,11 +256,8 @@ SOCIALACCOUNT_PROVIDERS = {
         'AUTH_PARAMS': {
             'access_type': 'online',
         },
-        'APP': {
-            'client_id': env('GOOGLE_OAUTH_CLIENT_ID', default=''),
-            'secret': env('GOOGLE_OAUTH_CLIENT_SECRET', default=''),
-            'key': ''
-        }
+        # Credentials are stored in SocialApplication model (configured in admin)
+        # Not in settings - this is by design for security
     }
 }
 
