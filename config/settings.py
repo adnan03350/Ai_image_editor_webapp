@@ -21,7 +21,17 @@ SECRET_KEY = env('SECRET_KEY', default='django-insecure-change-this-in-productio
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG', default=True)  # Default to True for development
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
+# ALLOWED_HOSTS - handle both list and string formats
+_allowed_hosts = env('ALLOWED_HOSTS', default='')
+if _allowed_hosts:
+    # If it's a comma-separated string, split it; otherwise use as-is
+    if ',' in _allowed_hosts:
+        ALLOWED_HOSTS = [host.strip() for host in _allowed_hosts.split(',')]
+    else:
+        ALLOWED_HOSTS = [_allowed_hosts.strip()]
+else:
+    # Default fallback - also allow Railway domains
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '*.up.railway.app']
 
 # Application definition
 INSTALLED_APPS = [
@@ -128,7 +138,9 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+# Only add static directory if it exists to avoid warnings
+_static_dir = BASE_DIR / 'static'
+STATICFILES_DIRS = [_static_dir] if _static_dir.exists() else []
 
 # Media files
 MEDIA_URL = '/media/'
