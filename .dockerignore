@@ -41,14 +41,15 @@ db.sqlite3-journal
 *~
 .DS_Store
 
-# Model directories (will be downloaded at runtime or mounted)
-Colorizartion_&_Restoration/
-DeOldify/
-*.pth
-*.ckpt
-*.h5
-*.pb
-*.onnx
+# Model directories - Comment out to include models in Docker image
+# Note: Including models will increase image size significantly
+# Colorizartion_&_Restoration/
+# DeOldify/
+# *.pth
+# *.ckpt
+# *.h5
+# *.pb
+# *.onnx
 
 # Test files
 test_*.py

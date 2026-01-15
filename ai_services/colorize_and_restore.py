@@ -66,6 +66,12 @@ def _load_models():
     if _models_loaded:
         return
     
+    # Check if model directory exists
+    if not os.path.exists(MODEL_DIR):
+        error_msg = f"Model directory not found: {MODEL_DIR}. Please ensure Colorizartion_&_Restoration directory exists in the project root."
+        logger.error(error_msg)
+        raise FileNotFoundError(error_msg)
+    
     try:
         _setup_paths()
         _patch_basicsr_degradations()
@@ -73,6 +79,7 @@ def _load_models():
         logger.info("=" * 60)
         logger.info("Loading Colorize & Restore models from local directory...")
         logger.info(f"Model directory: {MODEL_DIR}")
+        logger.info(f"Directory exists: {os.path.exists(MODEL_DIR)}")
         logger.info("=" * 60)
         
         # Load scratch removal model (EraseScratches)
@@ -343,13 +350,22 @@ def colorize_and_restore(image: Image.Image) -> Image.Image:
         
         return result
         
-    except RuntimeError:
-        # Re-raise RuntimeErrors as-is
+    except RuntimeError as e:
+        # Re-raise RuntimeErrors as-is (they already have good messages)
         raise
+    except FileNotFoundError as e:
+        error_msg = f"Model files not found: {e}. Please ensure Colorizartion_&_Restoration directory exists with all required model files."
+        logger.error("=" * 60)
+        logger.error(error_msg)
+        import traceback
+        logger.error(traceback.format_exc())
+        logger.error("=" * 60)
+        raise RuntimeError(error_msg) from e
     except Exception as e:
+        error_msg = f"Colorize & Restore processing failed: {str(e)}"
         logger.error("=" * 60)
         logger.error(f"Unexpected error in colorize_and_restore: {e}")
         import traceback
         logger.error(traceback.format_exc())
         logger.error("=" * 60)
-        raise RuntimeError(f"Processing failed: {e}") from e
+        raise RuntimeError(error_msg) from e
