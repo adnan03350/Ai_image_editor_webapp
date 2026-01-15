@@ -13,4 +13,5 @@ urlpatterns = [
     path('cancel/', views.cancel, name='cancel'),
     path('manage/', views.subscription_manage, name='manage'),
     path('webhook/', views.stripe_webhook, name='webhook'),
+    path('debug/', views.debug_subscription, name='debug'),  # Debug view
 ]

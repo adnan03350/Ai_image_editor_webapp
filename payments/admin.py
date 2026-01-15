@@ -10,6 +10,7 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
     list_display = ['name', 'price', 'currency', 'interval', 'is_active', 'is_popular']
     list_filter = ['is_active', 'interval', 'currency']
     search_fields = ['name', 'stripe_price_id']
+    actions = ['delete_selected']  # Enable delete action
 
 
 @admin.register(Subscription)

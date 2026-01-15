@@ -30,7 +30,7 @@
         
         <div id="upload-area" class="relative border-3 border-dashed border-indigo-300 dark:border-indigo-700 rounded-2xl p-16 text-center hover:border-indigo-500 dark:hover:border-indigo-500 transition-all duration-300 cursor-pointer group bg-gradient-to-br from-indigo-50/50 to-purple-50/50 dark:from-indigo-900/20 dark:to-purple-900/20">
             <input type="file" id="image-input" accept="image/*" class="hidden">
-            <div class="space-y-6">
+            <div class="space-y-6" style="pointer-events: none;">
                 <div class="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-xl transform group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
                     <i class="fas fa-image text-white text-4xl"></i>
                 </div>
@@ -63,6 +63,62 @@
         
         <!-- Method-specific settings will be added here via JavaScript -->
         <div id="method-settings" class="hidden mt-8"></div>
+        
+        <!-- Removed: Object Removal tools -->
+        {% if False %}
+        <div id="object-removal-tools" class="hidden mt-8 glass-card rounded-2xl p-6">
+            <h3 class="text-xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-magic mr-2 text-indigo-500"></i>Select Object to Remove
+            </h3>
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center gap-3 mb-4">
+                    <button id="brush-tool-btn" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-all shadow-lg">
+                        <i class="fas fa-paint-brush mr-2"></i>Brush Tool
+                    </button>
+                    <button id="bbox-tool-btn" class="px-4 py-2 rounded-lg border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-100 dark:hover:bg-gray-700 transition-all">
+                        <i class="fas fa-square mr-2"></i>Bounding Box
+                    </button>
+                    <button id="clear-mask-btn" class="px-4 py-2 rounded-lg border-2 border-red-300 dark:border-red-600 text-red-700 dark:text-red-300 font-semibold hover:bg-red-50 dark:hover:bg-red-900/20 transition-all">
+                        <i class="fas fa-eraser mr-2"></i>Clear Selection
+                    </button>
+                </div>
+                
+                <!-- Brush Size Control -->
+                <div id="brush-size-control" class="mb-4 p-4 rounded-xl bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-200 dark:border-indigo-800">
+                    <label class="block mb-2 font-semibold text-gray-800 dark:text-gray-200">
+                        <i class="fas fa-sliders-h mr-2"></i>Brush Size: <span id="brush-size-value" class="text-indigo-600 dark:text-indigo-400">25</span>px
+                    </label>
+                    <input type="range" id="brush-size-slider" min="5" max="100" value="25" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                    <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        <span>Small</span>
+                        <span>Medium</span>
+                        <span>Large</span>
+                    </div>
+                </div>
+                
+                <div class="relative border-2 border-gray-300 dark:border-gray-600 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 shadow-lg">
+                    <canvas id="mask-canvas" class="w-full cursor-crosshair block mx-auto" style="max-height: 600px; display: block;"></canvas>
+                    <div id="mask-overlay-info" class="absolute top-2 left-2 bg-black/70 text-white px-3 py-1 rounded-lg text-sm hidden">
+                        <i class="fas fa-info-circle mr-1"></i><span id="mask-status">No selection</span>
+                    </div>
+                </div>
+                <div class="flex items-start space-x-2 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
+                    <i class="fas fa-info-circle text-blue-600 dark:text-blue-400 mt-1"></i>
+                    <div class="text-sm text-gray-700 dark:text-gray-300">
+                        <p class="font-semibold mb-1">How to use:</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400">
+                            <li>Use the <strong>Brush Tool</strong> to paint over objects you want to remove</li>
+                            <li>Adjust brush size using the slider above</li>
+                            <li>Use <strong>Bounding Box</strong> to select rectangular areas</li>
+                            <li>Click <strong>Clear Selection</strong> to start over</li>
+                            <li>Selected areas will appear in red overlay</li>
+                        </ul>
+                    </div>
+                </div>
+                <input type="hidden" id="bbox-data">
+            </div>
+        </div>
+        {% endif %}
         
         <button id="process-btn" class="mt-8 w-full py-4 rounded-2xl btn-gradient text-white font-bold text-lg shadow-2xl hover:shadow-3xl transform hover:scale-[1.02] transition-all flex items-center justify-center space-x-3 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
             <i class="fas fa-rocket mr-2"></i>
@@ -99,16 +155,6 @@
             </div>
         </div>
     </div>
-        
-        <!-- Method-specific settings will be added here via JavaScript -->
-        <div id="method-settings" class="hidden mt-8"></div>
-        
-        <button id="process-btn" class="mt-8 w-full py-4 rounded-2xl btn-gradient text-white font-bold text-lg shadow-2xl hover:shadow-3xl transform hover:scale-[1.02] transition-all flex items-center justify-center space-x-3 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-            <i class="fas fa-rocket mr-2"></i>
-            <span>Process Image</span>
-            <i class="fas fa-arrow-right ml-2"></i>
-        </button>
-    </div>
 </div>
 
 <!-- Loading Overlay -->
@@ -124,60 +170,17 @@
 </div>
 
 <script>
-const methodType = '{{ method_type }}';
-const apiEndpoint = '{{ method_info.api_endpoint }}';
+// Store selected file globally so it persists
+let selectedFile = null;
 
-// Get CSRF token function (from base.html, but defined here to be sure)
-// Get CSRF token (getCookie function is defined in base.html)
-let csrfToken = '';
-if (typeof getCookie !== 'undefined') {
-    csrfToken = getCookie('csrftoken') || '';
-} else {
-    // Fallback if getCookie is not available
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
+// Define handleFile globally BEFORE DOMContentLoaded so inline handlers can use it
+window.handleFile = function(file) {
+    console.log('handleFile called with:', file ? file.name : 'null');
+    if (!file) {
+        console.error('No file provided');
+        return;
     }
-    csrfToken = getCookie('csrftoken') || '';
-}
-
-// Image upload functionality
-const uploadArea = document.getElementById('upload-area');
-const imageInput = document.getElementById('image-input');
-const previewContainer = document.getElementById('preview-container');
-const previewImage = document.getElementById('preview-image');
-const processBtn = document.getElementById('process-btn');
-
-uploadArea.addEventListener('click', () => imageInput.click());
-uploadArea.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    uploadArea.classList.add('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
-});
-uploadArea.addEventListener('dragleave', () => {
-    uploadArea.classList.remove('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
-});
-uploadArea.addEventListener('drop', (e) => {
-    e.preventDefault();
-    uploadArea.classList.remove('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
-    const files = e.dataTransfer.files;
-    if (files.length > 0) handleFile(files[0]);
-});
-
-imageInput.addEventListener('change', (e) => {
-    if (e.target.files.length > 0) handleFile(e.target.files[0]);
-});
-
-function handleFile(file) {
+    
     if (!file.type.startsWith('image/')) {
         alert('Please select an image file');
         return;
@@ -187,91 +190,652 @@ function handleFile(file) {
         return;
     }
     
+    // Store the file globally so it persists
+    selectedFile = file;
+    console.log('File stored:', selectedFile.name, selectedFile.size);
+    
+    const previewImg = document.getElementById('preview-image');
+    const previewCont = document.getElementById('preview-container');
+    const processBtn = document.getElementById('process-btn');
+    const uploadAreaEl = document.getElementById('upload-area');
+    
+    if (!previewImg || !previewCont || !processBtn) {
+        console.error('Preview elements not found:', {
+            previewImg: !!previewImg,
+            previewCont: !!previewCont,
+            processBtn: !!processBtn
+        });
+        return;
+    }
+
+    console.log('Reading file...');
     const reader = new FileReader();
     reader.onload = (e) => {
-        previewImage.src = e.target.result;
-        previewContainer.classList.remove('hidden');
-        processBtn.disabled = false;
-        uploadArea.style.display = 'none';
+        console.log('File read successfully');
+        if (previewImg) {
+            previewImg.src = e.target.result;
+        }
+        if (previewCont) {
+            previewCont.classList.remove('hidden');
+        }
+        if (processBtn) {
+            processBtn.disabled = false;
+            console.log('Process button enabled');
+        }
+        if (uploadAreaEl) {
+            uploadAreaEl.style.display = 'none';
+        }
+        
+        // Removed: Object removal tools initialization
+        const methodType = '{{ method_type }}';
+        if (false) {  // Disabled
+            console.log('Object removal method detected, initializing tools...');
+            // Force initialization after image is set
+            const initTools = () => {
+                console.log('Attempting to initialize object removal tools...');
+                if (typeof initializeObjectRemovalTools === 'function') {
+                    initializeObjectRemovalTools();
+                } else {
+                    console.error('initializeObjectRemovalTools function not found');
+                }
+            };
+            
+            // Try multiple times to ensure it works
+            setTimeout(initTools, 100);
+            setTimeout(initTools, 500);
+            setTimeout(initTools, 1000);
+            
+            // Also listen for image load
+            const previewImg = document.getElementById('preview-image');
+            if (previewImg) {
+                previewImg.onload = () => {
+                    console.log('Preview image loaded event fired, initializing tools...');
+                    setTimeout(initTools, 100);
+                };
+                // If image already loaded, trigger immediately
+                if (previewImg.complete && previewImg.naturalHeight !== 0) {
+                    console.log('Preview image already loaded');
+                    setTimeout(initTools, 100);
+                }
+            }
+        }
+    };
+    reader.onerror = (error) => {
+        console.error('Error reading file:', error);
+        alert('Error reading file. Please try again.');
     };
     reader.readAsDataURL(file);
-}
+};
 
-// Process button
-processBtn.addEventListener('click', async () => {
-    if (!imageInput.files[0]) return;
-    
-    processBtn.disabled = true;
-    document.getElementById('loading-overlay').classList.remove('hidden');
-    
-    const formData = new FormData();
-    formData.append('image', imageInput.files[0]);
-    
-    // Add method-specific parameters
-    if (methodType === 'compress') {
-        const quality = document.getElementById('quality-slider')?.value || 85;
-        const targetSize = document.getElementById('target-size')?.value;
-        const sizeUnit = document.getElementById('size-unit')?.value || 'KB';
-        formData.append('quality', quality);
-        if (targetSize) {
-            const sizeInKB = sizeUnit === 'MB' ? parseFloat(targetSize) * 1024 : parseFloat(targetSize);
-            formData.append('target_size_kb', sizeInKB);
+// Wait for DOM to be ready
+document.addEventListener('DOMContentLoaded', function() {
+    const methodType = '{{ method_type }}';
+    const apiEndpoint = '{{ method_info.api_endpoint }}';
+
+    // Get CSRF token function (from base.html, but defined here to be sure)
+    // Get CSRF token (getCookie function is defined in base.html)
+    let csrfToken = '';
+    if (typeof getCookie !== 'undefined') {
+        csrfToken = getCookie('csrftoken') || '';
+    } else {
+        // Fallback if getCookie is not available
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
         }
-    } else if (methodType === 'convert') {
-        const targetFormat = document.getElementById('target-format')?.value || 'PNG';
-        const quality = document.getElementById('format-quality-slider')?.value || 90;
-        formData.append('target_format', targetFormat);
-        formData.append('quality', quality);
-    } else if (methodType === 'face_enhance') {
-        const strength = document.getElementById('face-strength-slider')?.value || 1.0;
-        formData.append('face_enhance_strength', strength);
+        csrfToken = getCookie('csrftoken') || '';
     }
-    
-    try {
-        const response = await fetch(`/api/ai/${apiEndpoint}/`, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-CSRFToken': csrfToken,
-            },
-            credentials: 'same-origin',
+
+    // Image upload functionality - SIMPLE pattern like dashboard.html
+    const uploadArea = document.getElementById('upload-area');
+    const imageInput = document.getElementById('image-input');
+    const previewContainer = document.getElementById('preview-container');
+    const previewImage = document.getElementById('preview-image');
+    const processBtn = document.getElementById('process-btn');
+
+    // Simple upload setup - match dashboard.html working pattern
+    if (uploadArea && imageInput) {
+        // Simple click handler - just open file dialog
+        uploadArea.addEventListener('click', () => imageInput.click());
+        
+        // File input change handler
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                const file = e.target.files[0];
+                if (window.handleFile) {
+                    window.handleFile(file);
+                } else {
+                    console.error('window.handleFile not available');
+                    alert('Error: File handler not loaded. Please refresh the page.');
+                }
+            }
         });
         
-        // Check if response is JSON before parsing
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) {
-            const text = await response.text();
-            console.error('Non-JSON response received (status:', response.status, '):', text.substring(0, 1000));
-            // Try to extract error message from HTML
-            let errorMsg = 'Server returned an error. Status: ' + response.status;
-            const errorMatch = text.match(/<h1[^>]*>([^<]+)<\/h1>/i) || text.match(/<title[^>]*>([^<]+)<\/title>/i);
-            if (errorMatch) {
-                errorMsg += ' - ' + errorMatch[1];
+        // Drag and drop handlers
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
+        });
+        
+        uploadArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('border-indigo-500', 'bg-indigo-100/50', 'dark:bg-indigo-900/30');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && window.handleFile) {
+                window.handleFile(files[0]);
             }
-            alert(errorMsg + '\n\nCheck browser console (F12) for full details.');
-            throw new Error(errorMsg);
-        }
+        });
         
-        const data = await response.json();
-        
-        if (response.ok && (data.id || data.image_id)) {
-            // Store method type in sessionStorage for back navigation
-            sessionStorage.setItem('selectedMethod', methodType);
-            // Poll for status and redirect when complete
-            const imageId = data.id || data.image_id;
-            pollStatusAndRedirect(imageId, methodType);
-        } else {
-            throw new Error(data.error || data.detail || 'Processing failed');
-        }
-    } catch (error) {
-        document.getElementById('loading-overlay').classList.add('hidden');
-        processBtn.disabled = false;
-        alert('Processing failed: ' + error.message);
+        console.log('Upload handlers initialized successfully');
+    } else {
+        console.error('Upload area or image input not found!', {
+            uploadArea: !!uploadArea,
+            imageInput: !!imageInput
+        });
     }
-});
 
-// Poll status and redirect
-function pollStatusAndRedirect(imageId, methodType) {
+// Object Removal Tools (declare outside DOMContentLoaded for global access)
+let isDrawing = false;
+let currentTool = 'brush'; // 'brush' or 'bbox'
+let maskCanvas, maskCtx;
+let bboxStartX, bboxStartY, bboxEndX, bboxEndY;
+let isDrawingBbox = false;
+let brushSize = 25; // Default brush size
+let hasSelection = false; // Track if user has made a selection
+
+function initializeObjectRemovalTools() {
+    console.log('=== INITIALIZING OBJECT REMOVAL TOOLS ===');
+    const toolsContainer = document.getElementById('object-removal-tools');
+    if (!toolsContainer) {
+        console.error('ERROR: Object removal tools container not found!');
+        return;
+    }
+    
+    // Show the tools container FIRST - this is critical!
+    toolsContainer.classList.remove('hidden');
+    toolsContainer.style.display = 'block'; // Force display
+    console.log('✓ Tools container shown and displayed');
+    
+    maskCanvas = document.getElementById('mask-canvas');
+    if (!maskCanvas) {
+        console.error('ERROR: Mask canvas not found!');
+        return;
+    }
+    console.log('✓ Mask canvas found');
+    
+    maskCtx = maskCanvas.getContext('2d');
+    hasSelection = false;
+    
+    // Get preview image element
+    const previewImageEl = document.getElementById('preview-image');
+    if (!previewImageEl) {
+        console.error('ERROR: Preview image element not found!');
+        return;
+    }
+    
+    if (!previewImageEl.src || previewImageEl.src === '' || previewImageEl.src === window.location.href) {
+        console.warn('Preview image src not ready yet, will retry...');
+        setTimeout(() => {
+            if (typeof initializeObjectRemovalTools === 'function') {
+                initializeObjectRemovalTools();
+            }
+        }, 500);
+        return;
+    }
+    
+    console.log('✓ Preview image found, src:', previewImageEl.src.substring(0, 50) + '...');
+    
+    // Set canvas size to match preview image
+    const img = new Image();
+    img.crossOrigin = 'anonymous'; // Allow canvas to read image data
+    img.onload = () => {
+        // Set canvas internal size to match image
+        maskCanvas.width = img.width;
+        maskCanvas.height = img.height;
+        
+        // Scale canvas display size for UI
+        const maxWidth = 800;
+        const maxHeight = 600;
+        const scale = Math.min(maxWidth / img.width, maxHeight / img.height, 1);
+        maskCanvas.style.width = (img.width * scale) + 'px';
+        maskCanvas.style.height = (img.height * scale) + 'px';
+        
+        // Draw preview image on canvas (base layer) at full resolution
+        maskCtx.drawImage(img, 0, 0, maskCanvas.width, maskCanvas.height);
+        
+        // Update mask status
+        updateMaskStatus();
+        console.log('Mask canvas initialized:', maskCanvas.width, 'x', maskCanvas.height);
+    };
+    img.onerror = () => {
+        console.error('Failed to load image for mask canvas, trying without crossOrigin');
+        // Try without crossOrigin
+        const img2 = new Image();
+        img2.onload = () => {
+            maskCanvas.width = img2.width;
+            maskCanvas.height = img2.height;
+            const maxWidth = 800;
+            const maxHeight = 600;
+            const scale = Math.min(maxWidth / img2.width, maxHeight / img2.height, 1);
+            maskCanvas.style.width = (img2.width * scale) + 'px';
+            maskCanvas.style.height = (img2.height * scale) + 'px';
+            maskCtx.drawImage(img2, 0, 0, maskCanvas.width, maskCanvas.height);
+            updateMaskStatus();
+            console.log('Mask canvas initialized (fallback):', maskCanvas.width, 'x', maskCanvas.height);
+        };
+        img2.onerror = () => {
+            console.error('Failed to load image even without crossOrigin');
+        };
+        img2.src = previewImageEl.src;
+    };
+    img.src = previewImageEl.src;
+    
+    // Brush size slider
+    const brushSizeSlider = document.getElementById('brush-size-slider');
+    const brushSizeValue = document.getElementById('brush-size-value');
+    if (brushSizeSlider && brushSizeValue) {
+        brushSizeSlider.addEventListener('input', (e) => {
+            brushSize = parseInt(e.target.value);
+            brushSizeValue.textContent = brushSize;
+        });
+        console.log('✓ Brush size slider initialized');
+    } else {
+        console.warn('Brush size slider elements not found');
+    }
+    
+    // Brush tool button
+    const brushBtn = document.getElementById('brush-tool-btn');
+    if (brushBtn) {
+        brushBtn.addEventListener('click', () => {
+            currentTool = 'brush';
+            const bboxBtn = document.getElementById('bbox-tool-btn');
+            brushBtn.classList.add('bg-indigo-600', 'text-white');
+            brushBtn.classList.remove('border-2', 'border-gray-300', 'dark:border-gray-600', 'text-gray-700', 'dark:text-gray-300');
+            if (bboxBtn) {
+                bboxBtn.classList.remove('bg-indigo-600', 'text-white');
+                bboxBtn.classList.add('border-2', 'border-gray-300', 'dark:border-gray-600', 'text-gray-700', 'dark:text-gray-300');
+            }
+            if (maskCanvas) maskCanvas.style.cursor = 'crosshair';
+            console.log('Brush tool activated');
+        });
+        console.log('✓ Brush tool button initialized');
+    } else {
+        console.error('ERROR: Brush tool button not found!');
+    }
+    
+    // Bounding box tool button
+    const bboxBtn = document.getElementById('bbox-tool-btn');
+    if (bboxBtn) {
+        bboxBtn.addEventListener('click', () => {
+            currentTool = 'bbox';
+            const brushBtn = document.getElementById('brush-tool-btn');
+            bboxBtn.classList.add('bg-indigo-600', 'text-white');
+            bboxBtn.classList.remove('border-2', 'border-gray-300', 'dark:border-gray-600', 'text-gray-700', 'dark:text-gray-300');
+            if (brushBtn) {
+                brushBtn.classList.remove('bg-indigo-600', 'text-white');
+                brushBtn.classList.add('border-2', 'border-gray-300', 'dark:border-gray-600', 'text-gray-700', 'dark:text-gray-300');
+            }
+            if (maskCanvas) maskCanvas.style.cursor = 'crosshair';
+            console.log('Bounding box tool activated');
+        });
+        console.log('✓ Bounding box tool button initialized');
+    } else {
+        console.error('ERROR: Bounding box tool button not found!');
+    }
+    
+    // Clear mask button
+    const clearBtn = document.getElementById('clear-mask-btn');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            const previewImageEl = document.getElementById('preview-image');
+            if (!previewImageEl || !previewImageEl.src) {
+                console.error('Preview image not available for clearing mask');
+                return;
+            }
+            const img = new Image();
+            img.onload = () => {
+                maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+                maskCtx.drawImage(img, 0, 0, maskCanvas.width, maskCanvas.height);
+                document.getElementById('bbox-data').value = '';
+                hasSelection = false;
+                updateMaskStatus();
+                console.log('Mask cleared');
+            };
+            img.src = previewImageEl.src;
+        });
+        console.log('✓ Clear mask button initialized');
+    } else {
+        console.error('ERROR: Clear mask button not found!');
+    }
+    
+    // Brush drawing - add event listeners to canvas
+    if (maskCanvas) {
+        maskCanvas.addEventListener('mousedown', (e) => {
+            if (currentTool === 'brush') {
+                isDrawing = true;
+                const rect = maskCanvas.getBoundingClientRect();
+                const scaleX = maskCanvas.width / rect.width;
+                const scaleY = maskCanvas.height / rect.height;
+                const x = (e.clientX - rect.left) * scaleX;
+                const y = (e.clientY - rect.top) * scaleY;
+                drawBrush(x, y);
+            } else if (currentTool === 'bbox') {
+                isDrawingBbox = true;
+                const rect = maskCanvas.getBoundingClientRect();
+                const scaleX = maskCanvas.width / rect.width;
+                const scaleY = maskCanvas.height / rect.height;
+                bboxStartX = (e.clientX - rect.left) * scaleX;
+                bboxStartY = (e.clientY - rect.top) * scaleY;
+            }
+        });
+        
+        maskCanvas.addEventListener('mousemove', (e) => {
+            if (isDrawing && currentTool === 'brush') {
+                const rect = maskCanvas.getBoundingClientRect();
+                const scaleX = maskCanvas.width / rect.width;
+                const scaleY = maskCanvas.height / rect.height;
+                const x = (e.clientX - rect.left) * scaleX;
+                const y = (e.clientY - rect.top) * scaleY;
+                drawBrush(x, y);
+            } else if (isDrawingBbox && currentTool === 'bbox') {
+                const rect = maskCanvas.getBoundingClientRect();
+                const scaleX = maskCanvas.width / rect.width;
+                const scaleY = maskCanvas.height / rect.height;
+                bboxEndX = (e.clientX - rect.left) * scaleX;
+                bboxEndY = (e.clientY - rect.top) * scaleY;
+                drawBbox();
+            }
+        });
+        
+        maskCanvas.addEventListener('mouseup', () => {
+            if (isDrawing) {
+                isDrawing = false;
+            }
+            if (isDrawingBbox) {
+                isDrawingBbox = false;
+                // Save bbox coordinates (ensure they're integers)
+                const x = Math.floor(Math.min(bboxStartX, bboxEndX));
+                const y = Math.floor(Math.min(bboxStartY, bboxEndY));
+                const w = Math.floor(Math.abs(bboxEndX - bboxStartX));
+                const h = Math.floor(Math.abs(bboxEndY - bboxStartY));
+                if (w > 0 && h > 0) {
+                    document.getElementById('bbox-data').value = JSON.stringify([x, y, w, h]);
+                    hasSelection = true;
+                    updateMaskStatus();
+                }
+            }
+        });
+        
+        // Prevent context menu on right click
+        maskCanvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+    }
+}
+
+function drawBrush(x, y) {
+    if (!maskCtx) return;
+    hasSelection = true;
+    // Draw red overlay on top of image to show selected area
+    maskCtx.globalCompositeOperation = 'source-over';
+    maskCtx.fillStyle = 'rgba(255, 0, 0, 0.6)'; // Red overlay for selected area
+    maskCtx.beginPath();
+    maskCtx.arc(x, y, brushSize, 0, Math.PI * 2); // Use dynamic brush size
+    maskCtx.fill();
+    updateMaskStatus();
+}
+
+function updateMaskStatus() {
+    const statusEl = document.getElementById('mask-status');
+    const overlayInfo = document.getElementById('mask-overlay-info');
+    if (statusEl && overlayInfo) {
+        if (hasSelection) {
+            statusEl.textContent = 'Selection active';
+            overlayInfo.classList.remove('hidden');
+        } else {
+            statusEl.textContent = 'No selection';
+            overlayInfo.classList.add('hidden');
+        }
+    }
+}
+
+function drawBbox() {
+    if (!maskCtx) return;
+    const previewImageEl = document.getElementById('preview-image');
+    if (!previewImageEl || !previewImageEl.src) {
+        console.error('Preview image not available for drawing bbox');
+        return;
+    }
+    const img = new Image();
+    img.onload = () => {
+        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+        maskCtx.drawImage(img, 0, 0, maskCanvas.width, maskCanvas.height);
+        maskCtx.strokeStyle = 'red';
+        maskCtx.lineWidth = 3;
+        const x = Math.min(bboxStartX, bboxEndX);
+        const y = Math.min(bboxStartY, bboxEndY);
+        const w = Math.abs(bboxEndX - bboxStartX);
+        const h = Math.abs(bboxEndY - bboxStartY);
+        maskCtx.strokeRect(x, y, w, h);
+        maskCtx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+        maskCtx.fillRect(x, y, w, h);
+    };
+    img.src = previewImageEl.src;
+}
+
+    // Process button click handler
+    if (processBtn) {
+        console.log('Attaching click handler to process button');
+        processBtn.addEventListener('click', async function() {
+            console.log('Process button clicked!');
+            console.log('Selected file:', selectedFile ? selectedFile.name : 'null');
+            console.log('Image input files:', imageInput ? (imageInput.files ? imageInput.files.length : 'no files property') : 'no input');
+            
+            // Use stored file first, fallback to input
+            let fileToUpload = selectedFile;
+            if (!fileToUpload && imageInput && imageInput.files && imageInput.files[0]) {
+                fileToUpload = imageInput.files[0];
+            }
+            
+            if (!fileToUpload) {
+                console.error('No file available');
+                alert('Please select an image first');
+                return;
+            }
+            
+            console.log('Uploading file:', fileToUpload.name, fileToUpload.size);
+            processBtn.disabled = true;
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            
+            const formData = new FormData();
+            formData.append('image', fileToUpload);
+            
+            // Removed: Object removal mask extraction
+            if (false) {  // Disabled
+                const maskCanvasEl = document.getElementById('mask-canvas');
+                let maskProvided = false;
+                
+                // Check if user has made a selection
+                if (!hasSelection) {
+                    alert('Please select an object to remove using the brush or bounding box tool first.');
+                    document.getElementById('loading-overlay').classList.add('hidden');
+                    processBtn.disabled = false;
+                    return;
+                }
+                
+                if (maskCanvasEl && maskCtx) {
+                    // Extract mask from canvas (red overlay areas)
+                    const maskImageData = maskCtx.getImageData(0, 0, maskCanvasEl.width, maskCanvasEl.height);
+                    
+                    // Create binary mask canvas (grayscale)
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = maskCanvasEl.width;
+                    tempCanvas.height = maskCanvasEl.height;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    const maskData = tempCtx.createImageData(maskCanvasEl.width, maskCanvasEl.height);
+                    
+                    // Create binary mask by detecting red overlay (selected areas)
+                    let foundSelection = false;
+                    let selectedPixelCount = 0;
+                    for (let i = 0; i < maskImageData.data.length; i += 4) {
+                        const r = maskImageData.data[i];
+                        const g = maskImageData.data[i + 1];
+                        const b = maskImageData.data[i + 2];
+                        const a = maskImageData.data[i + 3];
+                        
+                        // Check if pixel is red overlay (selected area)
+                        // More lenient detection: red significantly higher than green/blue
+                        const isSelected = (r > 180 && r > g + 40 && r > b + 40);
+                        if (isSelected) {
+                            foundSelection = true;
+                            selectedPixelCount++;
+                        }
+                        const maskValue = isSelected ? 255 : 0;
+                        
+                        // Create grayscale mask
+                        maskData.data[i] = maskValue;
+                        maskData.data[i + 1] = maskValue;
+                        maskData.data[i + 2] = maskValue;
+                        maskData.data[i + 3] = 255;
+                    }
+                    
+                    console.log('Mask extraction:', {
+                        foundSelection,
+                        selectedPixelCount,
+                        totalPixels: maskImageData.data.length / 4
+                    });
+                    
+                    if (foundSelection && selectedPixelCount > 10) {  // Require at least 10 pixels
+                        tempCtx.putImageData(maskData, 0, 0);
+                        
+                        // Convert to blob and wait for it
+                        const blob = await new Promise((resolve) => {
+                            tempCanvas.toBlob((b) => resolve(b), 'image/png');
+                        });
+                        
+                        if (blob && blob.size > 0) {
+                            formData.append('mask', blob, 'mask.png');
+                            maskProvided = true;
+                            console.log('Mask extracted and added to form data, size:', blob.size, 'bytes');
+                        } else {
+                            console.error('Failed to create mask blob');
+                        }
+                    } else {
+                        console.warn('No valid selection found in mask (too few pixels selected)');
+                    }
+                }
+                
+                // Check for bounding box as alternative
+                const bbox = document.getElementById('bbox-data')?.value;
+                if (bbox && !maskProvided) {
+                    formData.append('bbox', bbox);
+                    maskProvided = true;
+                    console.log('Bounding box added to form data');
+                }
+                
+                // Validate that mask or bbox was provided
+                if (!maskProvided) {
+                    alert('Please select an object to remove using the brush or bounding box tool.');
+                    document.getElementById('loading-overlay').classList.add('hidden');
+                    processBtn.disabled = false;
+                    return;
+                }
+            }
+            
+            // Add method-specific parameters
+            if (methodType === 'compress') {
+                const quality = document.getElementById('quality-slider')?.value || 85;
+                const targetSize = document.getElementById('target-size')?.value;
+                const sizeUnit = document.getElementById('size-unit')?.value || 'KB';
+                formData.append('quality', quality);
+                if (targetSize) {
+                    const sizeInKB = sizeUnit === 'MB' ? parseFloat(targetSize) * 1024 : parseFloat(targetSize);
+                    formData.append('target_size_kb', sizeInKB);
+                }
+            } else if (methodType === 'convert') {
+                const targetFormat = document.getElementById('target-format')?.value || 'PNG';
+                const quality = document.getElementById('format-quality-slider')?.value || 90;
+                formData.append('target_format', targetFormat);
+                formData.append('quality', quality);
+            } else if (methodType === 'face_enhance') {
+                const strength = document.getElementById('face-strength-slider')?.value || 1.0;
+                formData.append('face_enhance_strength', strength);
+            }
+            
+            try {
+                const response = await fetch(`/api/ai/${apiEndpoint}/`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                    },
+                    credentials: 'same-origin',
+                });
+                
+                // Check if response is JSON before parsing
+                const contentType = response.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const text = await response.text();
+                    console.error('Non-JSON response received (status:', response.status, '):', text.substring(0, 1000));
+                    // Try to extract error message from HTML
+                    let errorMsg = 'Server returned an error. Status: ' + response.status;
+                    const errorMatch = text.match(/<h1[^>]*>([^<]+)<\/h1>/i) || text.match(/<title[^>]*>([^<]+)<\/title>/i);
+                    if (errorMatch) {
+                        errorMsg += ' - ' + errorMatch[1];
+                    }
+                    alert(errorMsg + '\n\nCheck browser console (F12) for full details.');
+                    throw new Error(errorMsg);
+                }
+                
+                const data = await response.json();
+                
+                // Check if it's a monthly limit error (403 status or error message)
+                if (!response.ok && (response.status === 403 || data.error === 'Monthly limit reached' || data.message?.includes('monthly limit') || data.message?.includes('limit reached'))) {
+                    window.location.href = data.upgrade_url || '/payments/pricing/';
+                    return;
+                }
+                
+                if (response.ok && (data.id || data.image_id)) {
+                    // Store method type in sessionStorage for back navigation
+                    sessionStorage.setItem('selectedMethod', methodType);
+                    // Poll for status and redirect when complete
+                    const imageId = data.id || data.image_id;
+                    pollStatusAndRedirect(imageId, methodType);
+                } else {
+                    throw new Error(data.error || data.detail || 'Processing failed');
+                }
+            } catch (error) {
+                document.getElementById('loading-overlay').classList.add('hidden');
+                processBtn.disabled = false;
+                
+                // Check if error is about monthly limit
+                if (error.message && (error.message.includes('Monthly limit') || error.message.includes('monthly limit') || error.message.includes('limit reached'))) {
+                    window.location.href = '/payments/pricing/';
+                    return;
+                }
+                
+                alert('Processing failed: ' + error.message);
+            }
+        }); // End of processBtn click handler
+    } // End of if (processBtn)
+
+    // Poll status and redirect
+    function pollStatusAndRedirect(imageId, methodType) {
     const progressBar = document.getElementById('loading-progress-bar');
     let progress = 0;
     const progressInterval = setInterval(() => {
@@ -297,16 +861,24 @@ function pollStatusAndRedirect(imageId, methodType) {
                 clearInterval(progressInterval);
                 document.getElementById('loading-overlay').classList.add('hidden');
                 processBtn.disabled = false;
-                alert('Processing failed: ' + (data.error_message || 'Unknown error'));
+                
+                // Check if error is about monthly limit and redirect
+                const errorMsg = data.error_message || '';
+                if (errorMsg.includes('Monthly limit') || errorMsg.includes('monthly limit') || errorMsg.includes('limit reached')) {
+                    window.location.href = '/payments/pricing/';
+                    return;
+                }
+                
+                alert('Processing failed: ' + errorMsg);
             }
         } catch (error) {
             console.error('Error polling status:', error);
         }
     }, 2000);
-}
+    }
 
-// Load method-specific settings
-if (methodType === 'compress') {
+    // Load method-specific settings
+    if (methodType === 'compress') {
     const settingsDiv = document.getElementById('method-settings');
     settingsDiv.innerHTML = `
         <div class="p-6 rounded-2xl bg-gradient-to-r from-yellow-50 to-amber-50 dark:from-yellow-900/20 dark:to-amber-900/20 border border-yellow-200 dark:border-yellow-800">
@@ -386,6 +958,7 @@ if (methodType === 'compress') {
     document.getElementById('face-strength-slider').addEventListener('input', (e) => {
         document.getElementById('face-strength-value').textContent = e.target.value;
     });
-}
+    }
+}); // End of DOMContentLoaded
 </script>
 {% endblock %}

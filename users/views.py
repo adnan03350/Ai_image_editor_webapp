@@ -39,7 +39,7 @@ def login_view(request):
     if serializer.is_valid():
         user = serializer.validated_data['user']
         token, created = Token.objects.get_or_create(user=user)
-        login(request, user)
+        login(request, user, backend='django.contrib.auth.backends.ModelBackend')
         return Response({
             'token': token.key,
             'user': UserSerializer(user).data
@@ -75,7 +75,7 @@ def login_page(request):
         serializer = LoginSerializer(data=request.POST)
         if serializer.is_valid():
             user = serializer.validated_data['user']
-            login(request, user)
+            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
             token, created = Token.objects.get_or_create(user=user)
             return redirect('core:dashboard')
         else:
@@ -94,7 +94,7 @@ def register_page(request):
         serializer = UserRegistrationSerializer(data=request.POST)
         if serializer.is_valid():
             user = serializer.save()
-            login(request, user)
+            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
             token, created = Token.objects.get_or_create(user=user)
             return redirect('core:dashboard')
         else:

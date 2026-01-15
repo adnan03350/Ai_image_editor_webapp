@@ -1,0 +1,355 @@
+"""
+Colorize and Restore Service - Single Pipeline Implementation
+Uses ONLY the local trained model from Colorizartion_&_Restoration directory.
+NO external APIs, NO placeholders, NO fake processing.
+"""
+import os
+import sys
+import logging
+import types
+from PIL import Image
+import numpy as np
+import cv2
+import torch
+
+logger = logging.getLogger(__name__)
+
+# Path to local model directory
+MODEL_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)),
+    'Colorizartion_&_Restoration',
+    'Colorizartion_&_Restoration'
+)
+
+# Global model cache
+_models_loaded = False
+_eraser = None
+_colorizer = None
+_enhancer = None
+
+
+def _setup_paths():
+    """Add model directories to Python path. CRITICAL: codeformer must be FIRST."""
+    # CRITICAL: codeformer path MUST be first to ensure LOCAL basicsr is used
+    codeformer_path = os.path.join(MODEL_DIR, 'codeformer')
+    if codeformer_path in sys.path:
+        sys.path.remove(codeformer_path)
+    sys.path.insert(0, codeformer_path)
+    
+    # Add other paths
+    zeroscratches_path = os.path.join(MODEL_DIR, 'zeroscratches')
+    if zeroscratches_path in sys.path:
+        sys.path.remove(zeroscratches_path)
+    sys.path.insert(0, zeroscratches_path)
+    
+    if MODEL_DIR in sys.path:
+        sys.path.remove(MODEL_DIR)
+    sys.path.insert(0, MODEL_DIR)
+
+
+def _patch_basicsr_degradations():
+    """Patch basicsr.data.degradations before any basicsr imports."""
+    if 'basicsr.data.degradations' not in sys.modules:
+        sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
+        try:
+            import basicsr.data
+            if not hasattr(basicsr.data, 'degradations'):
+                basicsr.data.degradations = sys.modules['basicsr.data.degradations']
+        except (ImportError, AttributeError):
+            pass
+
+
+def _load_models():
+    """Load all models once. Uses ONLY local models from MODEL_DIR."""
+    global _models_loaded, _eraser, _colorizer, _enhancer
+    
+    if _models_loaded:
+        return
+    
+    try:
+        _setup_paths()
+        _patch_basicsr_degradations()
+        
+        logger.info("=" * 60)
+        logger.info("Loading Colorize & Restore models from local directory...")
+        logger.info(f"Model directory: {MODEL_DIR}")
+        logger.info("=" * 60)
+        
+        # Load scratch removal model (EraseScratches)
+        logger.info("Loading scratch removal model (EraseScratches)...")
+        try:
+            erase_scratches_file = os.path.join(MODEL_DIR, 'zeroscratches', 'erase_scratches.py')
+            if not os.path.exists(erase_scratches_file):
+                raise FileNotFoundError(f"EraseScratches model not found at {erase_scratches_file}")
+            
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("erase_scratches_local", erase_scratches_file)
+            erase_module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(erase_module)
+            _eraser = erase_module.EraseScratches()
+            logger.info("[OK] Scratch removal model loaded successfully")
+        except Exception as e:
+            logger.error(f"[ERROR] Failed to load scratch removal model: {e}")
+            raise RuntimeError(f"Failed to load scratch removal model: {e}") from e
+        
+        # Load colorizer model
+        logger.info("Loading colorization model...")
+        try:
+            colorizer_file = os.path.join(MODEL_DIR, 'utils', 'colorizer.py')
+            if not os.path.exists(colorizer_file):
+                raise FileNotFoundError(f"Colorizer model not found at {colorizer_file}")
+            
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("colorizer_local", colorizer_file)
+            colorizer_module = importlib.util.module_from_spec(spec)
+            
+            # Set up paths for colorizer to find weights
+            original_cwd = os.getcwd()
+            try:
+                # Change to model directory so colorizer can find weights
+                os.chdir(MODEL_DIR)
+                spec.loader.exec_module(colorizer_module)
+            finally:
+                os.chdir(original_cwd)
+            
+            _colorizer = colorizer_module.colorize_image
+            logger.info("[OK] Colorization model loaded successfully")
+        except Exception as e:
+            logger.error(f"[ERROR] Failed to load colorization model: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            raise RuntimeError(f"Failed to load colorization model: {e}") from e
+        
+        # Load face enhancement model (CodeFormer)
+        logger.info("Loading face enhancement model (CodeFormer)...")
+        try:
+            restore_file = os.path.join(MODEL_DIR, 'utils', 'resotre.py')
+            if not os.path.exists(restore_file):
+                raise FileNotFoundError(f"Restoration model not found at {restore_file}")
+            
+            # CRITICAL: Ensure codeformer path is FIRST in sys.path BEFORE any imports
+            codeformer_path = os.path.join(MODEL_DIR, 'codeformer')
+            if codeformer_path in sys.path:
+                sys.path.remove(codeformer_path)
+            sys.path.insert(0, codeformer_path)
+            logger.info(f"Ensured codeformer path is first: {codeformer_path}")
+            
+            # CRITICAL: Patch installed basicsr.utils.misc to add get_device if missing
+            # This ensures retinaface.py can import get_device even if installed package is used
+            try:
+                import basicsr.utils.misc as installed_misc
+                if not hasattr(installed_misc, 'get_device'):
+                    # Import local get_device from codeformer
+                    local_misc_path = os.path.join(codeformer_path, 'basicsr', 'utils', 'misc.py')
+                    if os.path.exists(local_misc_path):
+                        import importlib.util
+                        local_spec = importlib.util.spec_from_file_location("local_misc", local_misc_path)
+                        local_misc = importlib.util.module_from_spec(local_spec)
+                        local_spec.loader.exec_module(local_misc)
+                        if hasattr(local_misc, 'get_device'):
+                            installed_misc.get_device = local_misc.get_device
+                            logger.info("Patched installed basicsr.utils.misc with get_device from local codeformer")
+                    else:
+                        # Fallback: create get_device function
+                        def get_device_fallback(gpu_id=None):
+                            if gpu_id is None:
+                                gpu_str = ''
+                            elif isinstance(gpu_id, int):
+                                gpu_str = f':{gpu_id}'
+                            else:
+                                raise TypeError('Input should be int value.')
+                            return torch.device('cuda' + gpu_str if torch.cuda.is_available() else 'cpu')
+                        installed_misc.get_device = get_device_fallback
+                        logger.info("Added get_device fallback to installed basicsr.utils.misc")
+            except Exception as e:
+                logger.warning(f"Could not patch installed basicsr.utils.misc: {e}")
+            
+            # Clear ALL basicsr modules from sys.modules to force reload from local codeformer
+            # This is critical so that ARCH_REGISTRY uses the local registry with CodeFormer
+            basicsr_modules_to_remove = [
+                'basicsr',
+                'basicsr.utils',
+                'basicsr.utils.misc',
+                'basicsr.utils.registry',
+                'basicsr.archs',
+                'basicsr.archs.codeformer_arch',
+                'basicsr.data',
+                'basicsr.data.degradations',
+            ]
+            for module_name in basicsr_modules_to_remove:
+                if module_name in sys.modules:
+                    del sys.modules[module_name]
+                    logger.info(f"Cleared cached module: {module_name}")
+            
+            # Import local basicsr.archs to register CodeFormer in ARCH_REGISTRY
+            # This must happen BEFORE resotre.py imports ARCH_REGISTRY
+            try:
+                import basicsr.archs
+                logger.info("Imported local basicsr.archs to register CodeFormer")
+            except Exception as e:
+                logger.warning(f"Could not import local basicsr.archs: {e}")
+            
+            # Apply patch before executing module
+            _patch_basicsr_degradations()
+            
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("restore_local", restore_file)
+            restore_module = importlib.util.module_from_spec(spec)
+            
+            spec.loader.exec_module(restore_module)
+            
+            # Initialize enhancer
+            restore_module.load_model_once()
+            _enhancer = restore_module.enhancer
+            logger.info("[OK] Face enhancement model loaded successfully")
+        except Exception as e:
+            logger.error(f"[ERROR] Failed to load face enhancement model: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            raise RuntimeError(f"Failed to load face enhancement model: {e}") from e
+        
+        _models_loaded = True
+        logger.info("=" * 60)
+        logger.info("All models loaded successfully!")
+        logger.info("=" * 60)
+        
+    except Exception as e:
+        logger.error("=" * 60)
+        logger.error(f"CRITICAL: Failed to load models: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        logger.error("=" * 60)
+        raise RuntimeError(f"Model loading failed: {e}") from e
+
+
+def colorize_and_restore(image: Image.Image) -> Image.Image:
+    """
+    Single pipeline function: Colorize AND Restore image in one pass.
+    
+    Input: Black & white OR damaged image (PIL Image)
+    Output: Colorized AND restored image (PIL Image)
+    
+    Pipeline:
+    1. Remove scratches and damage
+    2. Colorize the image
+    3. Enhance faces (if detected)
+    
+    Uses ONLY local trained models from Colorizartion_&_Restoration directory.
+    NO external APIs, NO placeholders.
+    
+    Args:
+        image: PIL Image (RGB mode)
+        
+    Returns:
+        PIL Image: Processed image (RGB mode)
+        
+    Raises:
+        RuntimeError: If model loading or processing fails
+        ValueError: If input image is invalid
+    """
+    # Validate input
+    if not isinstance(image, Image.Image):
+        raise ValueError("Input must be a PIL Image")
+    
+    if image.mode != 'RGB':
+        image = image.convert('RGB')
+    
+    # Load models (only once)
+    try:
+        _load_models()
+    except Exception as e:
+        raise RuntimeError(f"Failed to load models: {e}") from e
+    
+    logger.info("=" * 60)
+    logger.info("Starting Colorize & Restore pipeline...")
+    logger.info(f"Input: size={image.size}, mode={image.mode}")
+    logger.info("=" * 60)
+    
+    try:
+        # STEP 1: Remove scratches and damage
+        logger.info("STEP 1: Removing scratches and damage...")
+        try:
+            scratched_array = _eraser.erase(image)
+            
+            # Convert to PIL Image
+            if scratched_array.dtype != np.uint8:
+                if scratched_array.max() <= 1.0:
+                    scratched_array = (scratched_array * 255).astype(np.uint8)
+                else:
+                    scratched_array = scratched_array.astype(np.uint8)
+            
+            if len(scratched_array.shape) == 3 and scratched_array.shape[2] == 3:
+                scratched_removed = Image.fromarray(scratched_array, 'RGB')
+            else:
+                scratched_removed = Image.fromarray(scratched_array)
+            
+            logger.info(f"[OK] Scratch removal completed: {scratched_removed.size}")
+        except Exception as e:
+            logger.error(f"[ERROR] Scratch removal failed: {e}")
+            raise RuntimeError(f"Scratch removal failed: {e}") from e
+        
+        # STEP 2: Colorize the image
+        logger.info("STEP 2: Colorizing image...")
+        try:
+            img_bgr = cv2.cvtColor(np.array(scratched_removed), cv2.COLOR_RGB2BGR)
+            
+            # Ensure colorizer is loaded
+            if _colorizer is None:
+                raise RuntimeError("Colorizer model not loaded")
+            
+            # Call colorizer (uses local OpenCV DNN Caffe model)
+            colorized_bgr = _colorizer(img_bgr)
+            
+            # Verify output
+            if colorized_bgr is None:
+                raise RuntimeError("Colorizer returned None")
+            
+            if not isinstance(colorized_bgr, np.ndarray):
+                raise RuntimeError(f"Colorizer returned invalid type: {type(colorized_bgr)}")
+            
+            colorized_pil = Image.fromarray(cv2.cvtColor(colorized_bgr, cv2.COLOR_BGR2RGB))
+            logger.info(f"[OK] Colorization completed: {colorized_pil.size}")
+        except Exception as e:
+            logger.error(f"[ERROR] Colorization failed: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            raise RuntimeError(f"Colorization failed: {e}") from e
+        
+        # STEP 3: Enhance faces (if detected)
+        logger.info("STEP 3: Enhancing faces...")
+        try:
+            result = _enhancer.enhance(colorized_pil, upscale=1)
+            logger.info(f"[OK] Face enhancement completed: {result.size}")
+        except Exception as e:
+            logger.warning(f"[WARNING] Face enhancement failed (continuing with colorized image): {e}")
+            # If face enhancement fails, return colorized image
+            result = colorized_pil
+        
+        # Verify result
+        if result is None:
+            raise RuntimeError("Processing returned None")
+        
+        if not isinstance(result, Image.Image):
+            raise RuntimeError(f"Processing returned invalid type: {type(result)}")
+        
+        # Ensure RGB mode
+        if result.mode != 'RGB':
+            result = result.convert('RGB')
+        
+        logger.info("=" * 60)
+        logger.info("Colorize & Restore pipeline completed successfully!")
+        logger.info(f"Output: size={result.size}, mode={result.mode}")
+        logger.info("=" * 60)
+        
+        return result
+        
+    except RuntimeError:
+        # Re-raise RuntimeErrors as-is
+        raise
+    except Exception as e:
+        logger.error("=" * 60)
+        logger.error(f"Unexpected error in colorize_and_restore: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        logger.error("=" * 60)
+        raise RuntimeError(f"Processing failed: {e}") from e

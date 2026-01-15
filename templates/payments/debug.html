@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Subscription Debug{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-12">
+    <div class="glass-card rounded-3xl p-8">
+        <h1 class="text-3xl font-bold mb-6">Subscription Debug Info</h1>
+        
+        <div class="space-y-4">
+            <div>
+                <h2 class="text-xl font-semibold mb-2">User Info</h2>
+                <p>Username: {{ user.username }}</p>
+                <p>Email: {{ user.email }}</p>
+                <p>Authenticated: {{ user.is_authenticated }}</p>
+            </div>
+            
+            <div>
+                <h2 class="text-xl font-semibold mb-2">Subscription State</h2>
+                <p>Has Subscription: {{ has_subscription }}</p>
+                {% if has_subscription %}
+                <p>Has Plan: {{ has_plan }}</p>
+                <p>Plan Name: {{ plan_name|default:"None" }}</p>
+                <p>Status: {{ status }}</p>
+                <p>is_active(): {{ is_active }}</p>
+                <p>Period End: {{ current_period_end|default:"Not set" }}</p>
+                {% endif %}
+            </div>
+            
+            <div>
+                <h2 class="text-xl font-semibold mb-2">Context Processor Output</h2>
+                <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded overflow-auto">
+                    <p>is_subscribed: {{ context_processor.is_subscribed|default:"NOT SET" }}</p>
+                    <p>user_subscription: {{ context_processor.user_subscription|default:"NOT SET" }}</p>
+                    <p>user_plan: {{ context_processor.user_plan|default:"NOT SET" }}</p>
+                </div>
+            </div>
+            
+            <div>
+                <h2 class="text-xl font-semibold mb-2">Template Variables</h2>
+                <p>is_subscribed: {{ is_subscribed|default:"NOT SET" }}</p>
+                <p>user_subscription: {{ user_subscription|default:"NOT SET" }}</p>
+                <p>user_plan: {{ user_plan|default:"NOT SET" }}</p>
+            </div>
+        </div>
+        
+        <div class="mt-8">
+            <a href="{% url 'payments:pricing' %}" class="px-6 py-3 bg-indigo-600 text-white rounded-lg">Go to Pricing</a>
+            <a href="{% url 'core:dashboard' %}" class="px-6 py-3 bg-gray-600 text-white rounded-lg ml-4">Go to Dashboard</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

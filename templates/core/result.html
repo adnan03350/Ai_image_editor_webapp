@@ -97,7 +97,15 @@ function pollStatus() {
                 window.location.reload();
             } else if (data.status === 'failed') {
                 clearInterval(interval);
-                alert('Processing failed: ' + (data.error_message || 'Unknown error'));
+                
+                // Check if error is about monthly limit and redirect
+                const errorMsg = data.error_message || '';
+                if (errorMsg.includes('Monthly limit') || errorMsg.includes('monthly limit') || errorMsg.includes('limit reached')) {
+                    window.location.href = '/payments/pricing/';
+                    return;
+                }
+                
+                alert('Processing failed: ' + errorMsg);
             }
         } catch (error) {
             console.error('Error polling status:', error);

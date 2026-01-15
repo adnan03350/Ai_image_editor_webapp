@@ -4,6 +4,56 @@ AI image processing services.
 # Import compatibility fix FIRST before any other imports that might use basicsr
 from . import torchvision_compat  # noqa: F401
 
+# Patch basicsr.data.degradations BEFORE any basicsr imports
+import sys
+import types
+import numpy as np
+try:
+    from scipy import special
+except ImportError:
+    # Fallback if scipy is not available
+    special = None
+
+def _create_degradations_module():
+    """Create a degradations module with required functions."""
+    degradations_module = types.ModuleType('degradations')
+    
+    # Add circular_lowpass_kernel function if scipy is available
+    if special is not None:
+        def circular_lowpass_kernel(cutoff, kernel_size, pad_to=0):
+            """2D sinc filter for image degradation simulation."""
+            assert kernel_size % 2 == 1, 'Kernel size must be an odd number.'
+            kernel = np.fromfunction(
+                lambda x, y: cutoff * special.j1(cutoff * np.sqrt(
+                    (x - (kernel_size - 1) / 2)**2 + (y - (kernel_size - 1) / 2)**2)) / (2 * np.pi * np.sqrt(
+                        (x - (kernel_size - 1) / 2)**2 + (y - (kernel_size - 1) / 2)**2)), 
+                [kernel_size, kernel_size])
+            kernel[(kernel_size - 1) // 2, (kernel_size - 1) // 2] = cutoff**2 / (4 * np.pi)
+            kernel = kernel / np.sum(kernel)
+            if pad_to > kernel_size:
+                pad_size = (pad_to - kernel_size) // 2
+                kernel = np.pad(kernel, ((pad_size, pad_size), (pad_size, pad_size)))
+            return kernel
+        degradations_module.circular_lowpass_kernel = circular_lowpass_kernel
+    
+    return degradations_module
+
+try:
+    import basicsr.data
+    if not hasattr(basicsr.data, 'degradations'):
+        degradations_module = _create_degradations_module()
+        basicsr.data.degradations = degradations_module
+        sys.modules['basicsr.data.degradations'] = degradations_module
+    else:
+        # Add function to existing module if missing
+        if not hasattr(basicsr.data.degradations, 'circular_lowpass_kernel') and special is not None:
+            degradations_module = _create_degradations_module()
+            basicsr.data.degradations.circular_lowpass_kernel = degradations_module.circular_lowpass_kernel
+except (ImportError, AttributeError):
+    # Create it in sys.modules even if basicsr.data doesn't exist yet
+    degradations_module = _create_degradations_module()
+    sys.modules['basicsr.data.degradations'] = degradations_module
+
 import logging
 import cv2
 import numpy as np
@@ -83,6 +133,12 @@ class SuperResolutionService(BaseAIService):
                 scale=4
             )
             
+            # Patch basicsr.data.degradations is already done at module level
+            # Just verify it exists before importing RealESRGANer
+            if 'basicsr.data.degradations' not in sys.modules:
+                sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
+                logger.info("Created basicsr.data.degradations in sys.modules during load_model")
+            
             # Initialize RealESRGANer with the manually built model
             self.model = RealESRGANer(
                 scale=4,
@@ -107,6 +163,11 @@ class SuperResolutionService(BaseAIService):
         """Process image for super-resolution."""
         self._ensure_model_loaded()
         try:
+            # Ensure basicsr.data.degradations exists (should already be patched at module level)
+            if 'basicsr.data.degradations' not in sys.modules:
+                sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
+                logger.warning("Had to create basicsr.data.degradations in process() - should have been created earlier")
+            
             if isinstance(image, Image.Image):
                 img_array = np.array(image.convert('RGB'))
             else:
@@ -124,6 +185,8 @@ class SuperResolutionService(BaseAIService):
             return Image.fromarray(output_rgb)
         except Exception as e:
             logger.error(f"Super-resolution processing failed: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
             raise
 
 
@@ -452,391 +515,7 @@ class FaceEnhancementService(BaseAIService):
             raise
 
 
-class OldPhotoRestorationService(BaseAIService):
-    """Service for old photo restoration using GAN-based models only (LaMa for inpainting, GFPGAN/CodeFormer for faces)."""
-    
-    def __init__(self):
-        super().__init__()
-        self.lama_model = None
-        self.gfpgan_model = None
-        self.codeformer_model = None
-    
-    def load_model(self):
-        """Load GAN-based models for restoration: LaMa (inpainting), GFPGAN (faces), CodeFormer (optional, identity preservation)."""
-        if not self.model_loaded:
-            # Load GFPGAN for face restoration
-            try:
-                from gfpgan import GFPGANer
-                
-                model_path = settings.AI_MODELS_DIR / 'GFPGANv1.4.pth'
-                settings.AI_MODELS_DIR.mkdir(parents=True, exist_ok=True)
-                
-                if not model_path.exists():
-                    logger.info("GFPGAN model not found. Downloading...")
-                    model_url = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
-                    try:
-                        response = requests.get(model_url, stream=True, timeout=300)
-                        response.raise_for_status()
-                        total_size = int(response.headers.get('content-length', 0))
-                        downloaded_size = 0
-                        with open(model_path, 'wb') as f:
-                            for chunk in response.iter_content(chunk_size=8192):
-                                f.write(chunk)
-                                downloaded_size += len(chunk)
-                                if total_size:
-                                    progress = (downloaded_size / total_size) * 100
-                                    if int(progress) % 10 == 0:
-                                        logger.info(f"Downloaded {downloaded_size / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB ({progress:.1f}%)")
-                        logger.info(f"GFPGAN model downloaded to {model_path}")
-                    except Exception as e:
-                        logger.error(f"Failed to download GFPGAN model: {e}")
-                        raise
-                
-                self.gfpgan_model = GFPGANer(
-                    model_path=str(model_path),
-                    upscale=1,
-                    arch='clean',
-                    channel_multiplier=2,
-                    bg_upsampler=None,
-                    device=str(self.device),
-                )
-                logger.info("GFPGAN loaded for face restoration")
-            except ImportError:
-                logger.warning("GFPGAN not available for face restoration")
-                self.gfpgan_model = None
-            except Exception as e:
-                logger.warning(f"Failed to load GFPGAN: {e}")
-                self.gfpgan_model = None
-            
-            # Try to load CodeFormer (optional, for identity preservation)
-            try:
-                self.codeformer_model = self._load_codeformer_model()
-                if self.codeformer_model:
-                    logger.info("CodeFormer loaded for identity-preserving face restoration")
-            except Exception as e:
-                logger.debug(f"CodeFormer not available (optional): {e}")
-                self.codeformer_model = None
-            
-            # Try to load LaMa for GAN-based inpainting (scratch/crack/tear removal ONLY)
-            try:
-                self.lama_model = self._load_lama_model()
-                if self.lama_model:
-                    logger.info("LaMa GAN model loaded for scratch/damage removal")
-                else:
-                    logger.warning("LaMa not available. Install with: pip install lama-cleaner")
-            except Exception as e:
-                logger.warning(f"LaMa not available: {e}. Install with: pip install lama-cleaner")
-                self.lama_model = None
-            
-            if not self.gfpgan_model and not self.codeformer_model:
-                raise RuntimeError("At least one face restoration model (GFPGAN or CodeFormer) is required")
-            
-            self.model_loaded = True
-    
-    def _load_lama_model(self):
-        """Load LaMa GAN model for inpainting scratches/cracks/tears only (not global smoothing)."""
-        try:
-            from lama_cleaner.model_manager import ModelManager
-            
-            # Initialize LaMa model manager (GAN-based inpainting)
-            model_manager = ModelManager(
-                name="lama",
-                device=self.device,
-                hf_access_token=None,
-                disable_nsfw=False,
-                cpu_offload=False,
-                enable_xformers=False,
-                enable_freeu=False,
-                freeu_config=None,
-            )
-            
-            if hasattr(model_manager, 'model') and model_manager.model is not None:
-                return model_manager
-            else:
-                logger.warning("LaMa model manager loaded but model is None")
-                return None
-        except ImportError:
-            logger.debug("lama-cleaner not installed. Install with: pip install lama-cleaner")
-            return None
-        except Exception as e:
-            logger.debug(f"LaMa loading error: {e}")
-            return None
-    
-    def _load_codeformer_model(self):
-        """Load CodeFormer model (optional) for identity-preserving face restoration."""
-        try:
-            # CodeFormer is optional - requires additional setup
-            # Placeholder for future integration
-            return None
-        except Exception:
-            return None
-    
-    def process(self, image, **kwargs):
-        """
-        Process image for old photo restoration using GAN-based models only.
-        Pipeline: LaMa (damage inpainting) -> GFPGAN/CodeFormer (face restoration)
-        NO OpenCV filters (denoising, smoothing, sharpening, etc.)
-        """
-        self._ensure_model_loaded()
-        
-        try:
-            # Preprocessing: Convert to RGB numpy array
-            if isinstance(image, Image.Image):
-                original_size = image.size
-                img_array = np.array(image.convert('RGB'))
-            else:
-                original_size = (image.shape[1], image.shape[0])
-                img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-            
-            h, w = img_array.shape[:2]
-            
-            # Step 1: Damage removal using LaMa GAN (scratch/crack/tear inpainting ONLY)
-            if self.lama_model:
-                try:
-                    img_array = self._inpaint_damage_with_lama(img_array)
-                    logger.info("Damage removed using LaMa GAN")
-                except Exception as e:
-                    logger.warning(f"LaMa inpainting failed: {e}, continuing without damage removal")
-            else:
-                logger.warning("LaMa not available - skipping damage removal")
-            
-            # Step 2: Face restoration using GFPGAN or CodeFormer (GAN-based only)
-            # Resize if too large for GPU memory (RTX 4050 6GB VRAM optimization)
-            max_dim = 1024
-            if max(h, w) > max_dim:
-                scale = max_dim / max(h, w)
-                new_w, new_h = int(w * scale), int(h * scale)
-                img_resized = cv2.resize(img_array, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-            else:
-                img_resized = img_array.copy()
-                new_w, new_h = w, h
-            
-            # Try CodeFormer first (if available, better identity preservation)
-            if self.codeformer_model:
-                try:
-                    img_resized = self._restore_face_with_codeformer(img_resized, fidelity_weight=0.7)
-                    logger.info("Face restored using CodeFormer")
-                except Exception as e:
-                    logger.warning(f"CodeFormer failed: {e}, falling back to GFPGAN")
-                    if self.gfpgan_model:
-                        img_resized = self._restore_face_with_gfpgan(img_resized)
-                        logger.info("Face restored using GFPGAN (fallback)")
-            elif self.gfpgan_model:
-                try:
-                    img_resized = self._restore_face_with_gfpgan(img_resized)
-                    logger.info("Face restored using GFPGAN")
-                except Exception as e:
-                    logger.warning(f"GFPGAN face restoration failed: {e}")
-            
-            # Resize back to original if needed
-            if (new_w, new_h) != (w, h):
-                img_array = cv2.resize(img_resized, (w, h), interpolation=cv2.INTER_LANCZOS4)
-            else:
-                img_array = img_resized
-            
-            # Postprocessing: Ensure valid RGB values (clamp to [0, 255])
-            img_array = np.clip(img_array, 0, 255).astype(np.uint8)
-            
-            # Return as PIL Image
-            return Image.fromarray(img_array)
-            
-        except Exception as e:
-            logger.error(f"Old photo restoration failed: {e}")
-            import traceback
-            logger.debug(traceback.format_exc())
-            raise
-    
-    def _inpaint_damage_with_lama(self, img_array):
-        """Remove scratches/cracks/tears using LaMa GAN inpainting (damage areas only, not global smoothing)."""
-        from lama_cleaner.schema import HDStrategy
-        
-        # Generate mask for damage only (scratches, cracks, tears)
-        damage_mask = self._generate_damage_mask(img_array)
-        
-        if damage_mask.sum() == 0:
-            # No damage detected
-            return img_array
-        
-        # Convert to BGR for LaMa (OpenCV format)
-        img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
-        
-        # Use LaMa GAN model for inpainting (HDStrategy.ORIGINAL for best quality)
-        try:
-            # LaMa ModelManager.process() expects: image (BGR), mask, hd_strategy
-            result_bgr = self.lama_model.process(
-                img_bgr,
-                damage_mask,
-                HDStrategy.ORIGINAL
-            )
-            
-            # Convert back to RGB
-            result_rgb = cv2.cvtColor(result_bgr, cv2.COLOR_BGR2RGB)
-            return result_rgb
-        except Exception as e:
-            logger.warning(f"LaMa processing failed: {e}")
-            raise
-    
-    def _generate_damage_mask(self, img_array):
-        """
-        Generate comprehensive mask for scratches, cracks, tears, and background damage.
-        Uses edge-based and threshold-based detection, excluding face regions.
-        """
-        # Convert to grayscale for damage detection
-        gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
-        
-        # Method 1: Threshold-based detection for bright/dark damage (catches large tears/voids)
-        # Bright cracks/tears (white damage) - lower threshold for more detection
-        _, bright_damage = cv2.threshold(gray, 180, 255, cv2.THRESH_BINARY)  # Lowered from 200
-        
-        # Dark tears/voids (dark damage like the upper-right void)
-        _, dark_damage_inv = cv2.threshold(gray, 70, 255, cv2.THRESH_BINARY_INV)  # Increased from 60
-        # Exclude very dark areas that are likely just shadows/normal dark areas
-        _, very_dark = cv2.threshold(gray, 10, 255, cv2.THRESH_BINARY)  # Lowered from 15
-        dark_damage = cv2.bitwise_and(dark_damage_inv, cv2.bitwise_not(very_dark))
-        
-        # Combine bright and dark damage
-        threshold_mask = cv2.bitwise_or(bright_damage, dark_damage)
-        
-        # Method 2: Edge-based detection (Canny for scratch edges) - more sensitive
-        edges = cv2.Canny(gray, 15, 60)  # Even lower thresholds for maximum edge detection
-        
-        # Method 3: Thin lines/scratch detection using blackhat morphology
-        # Horizontal scratches (wider kernels for better detection)
-        kernel_h = cv2.getStructuringElement(cv2.MORPH_RECT, (45, 1))  # Increased from 40
-        blackhat_h = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel_h)
-        
-        # Vertical scratches
-        kernel_v = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 45))  # Increased from 40
-        blackhat_v = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel_v)
-        
-        # Diagonal scratches (common in old photos)
-        kernel_d1 = cv2.getStructuringElement(cv2.MORPH_RECT, (35, 35))  # Increased from 30
-        blackhat_d1 = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel_d1)
-        kernel_d2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))  # Increased from 20
-        blackhat_d2 = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel_d2)
-        
-        # Combine all directional blackhat operations
-        blackhat = cv2.add(cv2.add(blackhat_h, blackhat_v), cv2.add(blackhat_d1, blackhat_d2))
-        
-        # Adaptive threshold for scratch detection (more sensitive)
-        _, scratch_mask_blackhat = cv2.threshold(blackhat, 8, 255, cv2.THRESH_BINARY)  # Lowered from 10
-        
-        # Method 4: Fine cracks/spiderweb patterns (smaller kernels) - more sensitive
-        kernel_fine = cv2.getStructuringElement(cv2.MORPH_RECT, (18, 18))  # Increased from 15
-        blackhat_fine = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel_fine)
-        _, fine_crack_mask = cv2.threshold(blackhat_fine, 5, 255, cv2.THRESH_BINARY)  # Lowered from 6
-        
-        # Method 5: Additional fine scratch detection with very small kernels
-        kernel_very_fine = cv2.getStructuringElement(cv2.MORPH_RECT, (8, 8))
-        blackhat_very_fine = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel_very_fine)
-        _, very_fine_mask = cv2.threshold(blackhat_very_fine, 4, 255, cv2.THRESH_BINARY)
-        
-        # Method 6: Adaptive threshold for dark artifacts/tears
-        adaptive_thresh = cv2.adaptiveThreshold(
-            gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 13, 4  # Adjusted parameters
-        )
-        
-        # Combine all detection methods
-        damage_mask = cv2.bitwise_or(threshold_mask, scratch_mask_blackhat)
-        damage_mask = cv2.bitwise_or(damage_mask, fine_crack_mask)
-        damage_mask = cv2.bitwise_or(damage_mask, very_fine_mask)  # Add very fine detection
-        damage_mask = cv2.bitwise_or(damage_mask, edges)
-        damage_mask = cv2.bitwise_or(damage_mask, adaptive_thresh)
-        
-        # Minimal noise removal to preserve all damage detection
-        kernel_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (1, 1))  # Smaller kernel
-        damage_mask = cv2.morphologyEx(damage_mask, cv2.MORPH_OPEN, kernel_open)
-        
-        # Dilate very aggressively to ensure complete coverage of ALL damage
-        kernel_dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))  # Larger kernel
-        damage_mask = cv2.dilate(damage_mask, kernel_dilate, iterations=4)  # More iterations
-        
-        # Exclude face regions to prevent distortion (apply after dilation)
-        face_mask = self._detect_face_regions(img_array)
-        if face_mask is not None:
-            # Expand face mask for safety margin (larger margin to protect face)
-            face_mask_expanded = cv2.dilate(face_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (30, 30)), iterations=2)
-            # Remove face regions from damage mask
-            damage_mask = cv2.bitwise_and(damage_mask, cv2.bitwise_not(face_mask_expanded))
-        
-        return damage_mask
-    
-    def _detect_face_regions(self, img_array):
-        """
-        Detect face regions to exclude from inpainting mask.
-        Returns binary mask of face regions (255 = face, 0 = background).
-        """
-        try:
-            # Use facexlib (already a dependency for GFPGAN) for face detection
-            from facexlib.detection import init_detection_model
-            import torch
-            
-            # Initialize face detector (retinaface is used by GFPGAN)
-            detector = init_detection_model('retinaface_resnet50', device=self.device)
-            
-            # Convert to BGR for detector
-            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
-            
-            # Detect faces
-            with torch.no_grad():
-                faces = detector.detect_faces(img_bgr, 0.97)
-            
-            if len(faces) == 0:
-                return None
-            
-            # Create mask for face regions
-            h, w = img_array.shape[:2]
-            face_mask = np.zeros((h, w), dtype=np.uint8)
-            
-            for face in faces:
-                # face format: [x1, y1, x2, y2, score, landmarks...]
-                if len(face) >= 4:
-                    x1, y1, x2, y2 = int(face[0]), int(face[1]), int(face[2]), int(face[3])
-                    # Ensure coordinates are within image bounds
-                    x1, y1 = max(0, x1), max(0, y1)
-                    x2, y2 = min(w, x2), min(h, y2)
-                    # Fill face rectangle
-                    face_mask[y1:y2, x1:x2] = 255
-            
-            return face_mask
-        except Exception as e:
-            logger.debug(f"Face detection failed (will not exclude faces from mask): {e}")
-            return None
-    
-    def _restore_face_with_gfpgan(self, img_array):
-        """
-        Restore faces using GFPGAN (GAN-based, proper face detection and alignment).
-        Uses controlled strength to enhance facial details naturally without over-smoothing.
-        """
-        # GFPGAN expects BGR format
-        img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
-        
-        # Apply GFPGAN enhancement (handles face detection, alignment, and restoration internally)
-        # Returns: (cropped_faces, restored_faces, restored_img)
-        # weight=0.3 provides more natural restoration, preserving identity better
-        _, _, restored_bgr = self.gfpgan_model.enhance(
-            img_bgr,
-            has_aligned=False,
-            only_center_face=False,
-            paste_back=True,  # Paste restored faces back to original image
-            weight=0.3  # Lower weight (0.3) = more natural, preserves identity better
-        )
-        
-        # Convert back to RGB
-        restored_rgb = cv2.cvtColor(restored_bgr, cv2.COLOR_BGR2RGB)
-        return restored_rgb
-    
-    def _restore_face_with_codeformer(self, img_array, fidelity_weight=0.7):
-        """
-        Restore faces using CodeFormer (GAN + Transformer, identity-preserving).
-        fidelity_weight: 0.0-1.0, higher = more identity preservation, lower = more restoration
-        """
-        # CodeFormer integration placeholder
-        # Actual implementation would require CodeFormer package installation
-        # For now, fallback to GFPGAN
-        if self.gfpgan_model:
-            return self._restore_face_with_gfpgan(img_array)
-        return img_array
+# Removed: OldPhotoRestorationService - no longer needed (replaced by ColorizeAndRestoreService)
 
 
 class CompressionService(BaseAIService):
@@ -885,51 +564,100 @@ class CompressionService(BaseAIService):
 
 
 class ColorizeAndRestoreService(BaseAIService):
-    """Service that combines colorization and photo restoration in one pipeline."""
+    """
+    Service that combines colorization and photo restoration in ONE pipeline.
+    Uses ONLY local trained models from Colorizartion_&_Restoration directory.
+    NO external APIs, NO placeholders, NO fake processing.
+    """
     
     def __init__(self):
         super().__init__()
-        self.colorization_service = None
-        self.restoration_service = None
+        self.colorize_restore_func = None
     
     def load_model(self):
-        """Load both colorization and restoration models."""
+        """Load colorization and restoration models from local directory."""
         try:
-            # Initialize colorization service
-            self.colorization_service = ColorizationService()
-            self.colorization_service.load_model()
-            
-            # Initialize restoration service
-            self.restoration_service = OldPhotoRestorationService()
-            self.restoration_service.load_model()
-            
+            from .colorize_and_restore import colorize_and_restore
+            self.colorize_restore_func = colorize_and_restore
             self.model_loaded = True
             logger.info("Colorize and Restore service loaded successfully")
+        except ImportError as e:
+            logger.error(f"Failed to import colorize_and_restore: {e}")
+            logger.error("Make sure the Colorizartion_&_Restoration directory exists in the project root")
+            raise
         except Exception as e:
             logger.error(f"Failed to load Colorize and Restore service: {e}")
             raise
     
     def process(self, image, **kwargs):
         """
-        Process image: first restore (remove damage, enhance faces), then colorize.
-        This order makes sense because restoration cleans up the image first,
-        making colorization work on a cleaner input.
+        Single pipeline: Colorize AND Restore image in one pass.
+        
+        Pipeline:
+        1. Remove scratches and damage (EraseScratches)
+        2. Colorize image (OpenCV DNN Caffe model)
+        3. Enhance faces (CodeFormer)
+        
+        Uses ONLY local trained models from Colorizartion_&_Restoration directory.
         """
         self._ensure_model_loaded()
-        
+
         try:
-            # Step 1: Restore the photo first (remove scratches, enhance faces)
-            logger.info("Step 1: Restoring photo (removing damage, enhancing faces)...")
-            restored_image = self.restoration_service.process(image, **kwargs)
+            # Validate and convert input
+            if not isinstance(image, Image.Image):
+                image = Image.fromarray(image)
             
-            # Step 2: Colorize the restored image
-            logger.info("Step 2: Colorizing restored photo...")
-            colorized_image = self.colorization_service.process(restored_image, **kwargs)
+            if image.mode != 'RGB':
+                image = image.convert('RGB')
+
+            if not self.colorize_restore_func:
+                raise RuntimeError("Colorize and Restore function not initialized. Models may not have loaded correctly.")
+
+            logger.info("=" * 60)
+            logger.info("ColorizeAndRestoreService: Starting single pipeline...")
+            logger.info(f"Input: size={image.size}, mode={image.mode}")
+            logger.info("=" * 60)
+
+            # Call the single pipeline function
+            result = self.colorize_restore_func(image)
             
-            return colorized_image
-        except Exception as e:
-            logger.error(f"Colorize and Restore processing failed: {e}")
+            # Validate result
+            if result is None:
+                raise RuntimeError("Processing returned None")
+            
+            if not isinstance(result, Image.Image):
+                raise RuntimeError(f"Processing returned invalid type: {type(result)}")
+            
+            if result.mode != 'RGB':
+                result = result.convert('RGB')
+            
+            # Verify result is different from input
+            if result is image:
+                logger.error("ERROR: Result is the same object as input!")
+                raise RuntimeError("Processing returned the same image object")
+            
+            if result.size == image.size and hasattr(result, 'tobytes') and hasattr(image, 'tobytes'):
+                if result.tobytes() == image.tobytes():
+                    logger.error("ERROR: Result is identical to input!")
+                    raise RuntimeError("Processing returned identical image - no changes were made")
+
+            logger.info("=" * 60)
+            logger.info("Colorize & Restore completed successfully!")
+            logger.info(f"Output: size={result.size}, mode={result.mode}")
+            logger.info("=" * 60)
+
+            return result
+            
+        except RuntimeError:
+            # Re-raise RuntimeErrors as-is (they already have good messages)
             raise
+        except Exception as e:
+            logger.error("=" * 60)
+            logger.error(f"Colorize and Restore processing failed: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            logger.error("=" * 60)
+            raise RuntimeError(f"Colorize and Restore failed: {e}") from e
 
 
 class FormatConversionService(BaseAIService):
@@ -984,3 +712,6 @@ class FormatConversionService(BaseAIService):
         except Exception as e:
             logger.error(f"Format conversion processing failed: {e}")
             raise
+
+
+# Removed: PencilSketchService and ObjectRemovalService classes - methods disabled

@@ -15,7 +15,6 @@ from .services import (
     SharpenService,
     BackgroundRemovalService,
     FaceEnhancementService,
-    OldPhotoRestorationService,
     ColorizeAndRestoreService,
     CompressionService,
     FormatConversionService,
@@ -43,7 +42,6 @@ def process_image(self, image_id):
             'sharpen': SharpenService,
             'remove_background': BackgroundRemovalService,
             'face_enhance': FaceEnhancementService,
-            'photo_restoration': OldPhotoRestorationService,
             'colorize_restore': ColorizeAndRestoreService,
             'compress': CompressionService,
             'convert': FormatConversionService,
@@ -56,13 +54,29 @@ def process_image(self, image_id):
         # Create service instance and process
         service = service_class()
         try:
-            result_img = service.process(original_img, **processed_image.parameters)
+            # Ensure parameters is a dict (JSONField should return dict, but handle edge cases)
+            params = processed_image.parameters
+            if isinstance(params, str):
+                import json
+                params = json.loads(params)
+            elif params is None:
+                params = {}
+            elif not isinstance(params, dict):
+                params = {}
+            
+            # Handle mask file for object removal (if stored temporarily)
+            # Removed: remove_object mask handling
+            if False and hasattr(processed_image, '_mask_file'):
+                params['mask'] = processed_image._mask_file  # Use 'mask' key for consistency
+                params['mask_file'] = processed_image._mask_file  # Also set mask_file for backward compatibility
+            
+            result_img = service.process(original_img, **params)
             
             # Save processed image
             buffer = BytesIO()
-            output_format = processed_image.parameters.get('output_format', 'PNG')
-            target_format = processed_image.parameters.get('target_format', output_format)
-            quality = processed_image.parameters.get('quality', 90)
+            output_format = params.get('output_format', 'PNG')
+            target_format = params.get('target_format', output_format)
+            quality = params.get('quality', 90)
             
             # Use target_format if available, otherwise output_format
             format_to_use = target_format.upper() if target_format else output_format.upper()

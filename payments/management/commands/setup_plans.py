@@ -105,5 +105,5 @@ class Command(BaseCommand):
         else:
             self.stdout.write(f'Plan already exists: {enterprise_plan.name}')
         
-        self.stdout.write(self.style.SUCCESS('\n✅ All plans set up successfully!'))
-        self.stdout.write('\n⚠️  IMPORTANT: Update stripe_price_id in admin panel with actual Stripe Price IDs')
+        self.stdout.write(self.style.SUCCESS('\n[SUCCESS] All plans set up successfully!'))
+        self.stdout.write('\n[IMPORTANT] Update stripe_price_id in admin panel with actual Stripe Price IDs')

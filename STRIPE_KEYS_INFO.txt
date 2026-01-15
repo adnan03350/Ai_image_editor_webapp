@@ -1,0 +1,15 @@
+Add these to your .env file:
+
+STRIPE_PUBLISHABLE_KEY=pk_test_51QXbzs088Th7MrXVhRmDmpLoPfiT5L4av946Zr9NDY1us5Fu1I4lJit600QWjI5MHhZbzxWsyDjTwjCfleb5yPG000CBuQsOyr
+STRIPE_SECRET_KEY=sk_test_51QXbzs088Th7MrXVoYG6EI0GDVYSHEW56iF137rQO9yAv6z9kDpSlG149TOZkEQSQHeaM8SGyB5mffYOFbdBaBaw00tPhVRJ6p
+
+IMPORTANT:
+1. Open .env file in project root
+2. Add these two lines
+3. Save file
+4. Restart Django server
+
+ALSO NEEDED:
+- Update plans with Price IDs (not Product IDs)
+- Price IDs start with "price_" (not "prod_")
+- Get Price IDs from: https://dashboard.stripe.com/test/products

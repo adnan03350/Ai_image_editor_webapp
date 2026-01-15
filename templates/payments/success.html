@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Subscription Successful - AI Image Editor{% endblock %}
+
+{% block content %}
+<!-- Success Modal/Popup - Full Screen Overlay -->
+<div id="success-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-md" style="display: flex;">
+    <div class="max-w-2xl w-full mx-4">
+        <!-- Congratulations Card -->
+        <div id="congrats-popup" class="glass-card rounded-3xl p-10 shadow-2xl border-2 border-white/20 dark:border-white/10 text-center relative overflow-hidden animate-bounce-in">
+            <!-- Confetti Container -->
+            <div class="confetti-container">
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+                <div class="confetti"></div>
+            </div>
+            
+            <!-- Success Icon -->
+            <div class="mb-6">
+                <div class="w-32 h-32 rounded-full bg-gradient-to-br from-green-400 via-emerald-500 to-teal-600 flex items-center justify-center mx-auto mb-6 shadow-2xl animate-scale-in">
+                    <i class="fas fa-check text-white text-6xl"></i>
+                </div>
+            </div>
+            
+            <!-- Title -->
+            <h1 class="text-5xl font-extrabold mb-4 text-gradient font-['Poppins'] animate-fade-in">
+                Congratulations! 🎉
+            </h1>
+            <p class="text-2xl text-gray-700 dark:text-gray-300 mb-6 font-semibold animate-fade-in">
+                Your subscription is now active!
+            </p>
+            
+            <!-- Plan Display -->
+            {% if plan %}
+            <div class="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-6 mb-6 shadow-xl animate-fade-in">
+                <div class="flex items-center justify-center space-x-4">
+                    <div class="w-16 h-16 rounded-xl bg-white/20 flex items-center justify-center">
+                        {% if plan.name == "Basic" %}
+                        <i class="fas fa-rocket text-white text-3xl"></i>
+                        {% elif plan.name == "Pro" %}
+                        <i class="fas fa-gem text-white text-3xl"></i>
+                        {% elif plan.name == "Enterprise" %}
+                        <i class="fas fa-crown text-white text-3xl"></i>
+                        {% else %}
+                        <i class="fas fa-check-circle text-white text-3xl"></i>
+                        {% endif %}
+                    </div>
+                    <div class="text-left">
+                        <p class="text-white/80 text-sm font-medium">You're now subscribed to</p>
+                        <p class="text-white text-3xl font-bold">{{ plan.name }} Plan</p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <!-- Success Checklist -->
+            <div class="space-y-4 mb-8 animate-fade-in">
+                <div class="flex items-center justify-center space-x-3 text-gray-700 dark:text-gray-300">
+                    <i class="fas fa-check-circle text-green-500 text-xl"></i>
+                    <span class="text-lg font-medium">Payment successful</span>
+                </div>
+                <div class="flex items-center justify-center space-x-3 text-gray-700 dark:text-gray-300">
+                    <i class="fas fa-check-circle text-green-500 text-xl"></i>
+                    <span class="text-lg font-medium">Subscription activated</span>
+                </div>
+                <div class="flex items-center justify-center space-x-3 text-gray-700 dark:text-gray-300">
+                    <i class="fas fa-check-circle text-green-500 text-xl"></i>
+                    <span class="text-lg font-medium">Ready to process images</span>
+                </div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center mt-8 animate-fade-in">
+                <a href="{% url 'core:dashboard' %}" id="continue-btn" class="px-8 py-4 rounded-xl btn-gradient text-white font-bold text-lg shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all flex items-center justify-center space-x-2">
+                    <i class="fas fa-magic"></i>
+                    <span>Continue to Dashboard</span>
+                </a>
+                <a href="{% url 'payments:manage' %}" class="px-8 py-4 rounded-xl border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all flex items-center justify-center space-x-2">
+                    <i class="fas fa-cog"></i>
+                    <span>Manage Subscription</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes bounce-in {
+    0% {
+        opacity: 0;
+        transform: scale(0.3) translateY(-50px);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.05) translateY(0);
+    }
+    100% {
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes scale-in {
+    0% {
+        transform: scale(0);
+    }
+    50% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+@keyframes fade-in {
+    0% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes confetti-fall {
+    0% {
+        transform: translateY(-100vh) rotate(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(100vh) rotate(720deg);
+        opacity: 0;
+    }
+}
+
+.animate-bounce-in {
+    animation: bounce-in 0.8s ease-out;
+}
+
+.animate-scale-in {
+    animation: scale-in 0.6s ease-out 0.3s both;
+}
+
+.animate-fade-in {
+    animation: fade-in 1s ease-out 0.5s both;
+}
+
+#success-modal {
+    animation: fade-in 0.3s ease-out;
+}
+
+.confetti-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.confetti {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #f0f;
+    top: -10px;
+    animation: confetti-fall 3s linear infinite;
+}
+
+.confetti:nth-child(1) {
+    left: 10%;
+    background: #ff6b6b;
+    animation-delay: 0s;
+}
+
+.confetti:nth-child(2) {
+    left: 20%;
+    background: #4ecdc4;
+    animation-delay: 0.2s;
+}
+
+.confetti:nth-child(3) {
+    left: 30%;
+    background: #ffe66d;
+    animation-delay: 0.4s;
+}
+
+.confetti:nth-child(4) {
+    left: 40%;
+    background: #a8e6cf;
+    animation-delay: 0.6s;
+}
+
+.confetti:nth-child(5) {
+    left: 50%;
+    background: #ff8b94;
+    animation-delay: 0.8s;
+}
+
+.confetti:nth-child(6) {
+    left: 60%;
+    background: #95e1d3;
+    animation-delay: 1s;
+}
+
+.confetti:nth-child(7) {
+    left: 70%;
+    background: #f38181;
+    animation-delay: 1.2s;
+}
+
+.confetti:nth-child(8) {
+    left: 80%;
+    background: #aa96da;
+    animation-delay: 1.4s;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Ensure modal is visible
+    const modal = document.getElementById('success-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+    
+    // Prevent body scroll when modal is open
+    document.body.style.overflow = 'hidden';
+    
+    // Clean up on navigation
+    const continueBtn = document.getElementById('continue-btn');
+    if (continueBtn) {
+        continueBtn.addEventListener('click', function() {
+            document.body.style.overflow = '';
+        });
+    }
+});
+</script>
+{% endblock %}

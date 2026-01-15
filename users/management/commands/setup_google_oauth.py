@@ -87,7 +87,7 @@ class Command(BaseCommand):
         
         self.stdout.write(
             self.style.SUCCESS(
-                f'\n✅ Google OAuth is now configured!\n'
+                f'\n[SUCCESS] Google OAuth is now configured!\n'
                 f'   Client ID: {client_id[:20]}...\n'
                 f'   Site: {site.domain}\n'
                 f'\nYou can now test Google sign-in at /auth/login/'

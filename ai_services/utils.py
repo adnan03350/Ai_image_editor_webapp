@@ -14,7 +14,6 @@ from .services import (
     SharpenService,
     BackgroundRemovalService,
     FaceEnhancementService,
-    OldPhotoRestorationService,
     ColorizeAndRestoreService,
     CompressionService,
     FormatConversionService,
@@ -23,7 +22,7 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-def process_image_sync(image_id):
+def process_image_sync(image_id, mask_file=None):
     """Process an image synchronously (without Celery)."""
     try:
         processed_image = ProcessedImage.objects.get(id=image_id)
@@ -33,6 +32,11 @@ def process_image_sync(image_id):
         # Open original image
         original_img = Image.open(processed_image.original_image)
         
+        # Attach mask file if provided (for object removal)
+        # Removed: remove_object mask file handling
+        if False and mask_file:
+            processed_image._mask_file = mask_file
+        
         # Select service based on process type
         service_map = {
             'super_resolution': SuperResolutionService,
@@ -41,7 +45,6 @@ def process_image_sync(image_id):
             'sharpen': SharpenService,
             'remove_background': BackgroundRemovalService,
             'face_enhance': FaceEnhancementService,
-            'photo_restoration': OldPhotoRestorationService,
             'colorize_restore': ColorizeAndRestoreService,
             'compress': CompressionService,
             'convert': FormatConversionService,
@@ -54,13 +57,33 @@ def process_image_sync(image_id):
         # Create service instance and process
         service = service_class()
         try:
-            result_img = service.process(original_img, **processed_image.parameters)
+            # Ensure parameters is a dict (JSONField should return dict, but handle edge cases)
+            params = processed_image.parameters
+            if isinstance(params, str):
+                import json
+                params = json.loads(params)
+            elif params is None:
+                params = {}
+            elif not isinstance(params, dict):
+                params = {}
+            
+            # Handle mask file for object removal (passed as parameter or stored temporarily)
+            # Removed: remove_object processing
+            if False:
+                if mask_file:
+                    params['mask'] = mask_file  # Use 'mask' key for consistency
+                    params['mask_file'] = mask_file  # Also set mask_file for backward compatibility
+                elif hasattr(processed_image, '_mask_file'):
+                    params['mask'] = processed_image._mask_file
+                    params['mask_file'] = processed_image._mask_file
+            
+            result_img = service.process(original_img, **params)
             
             # Save processed image
             buffer = BytesIO()
-            output_format = processed_image.parameters.get('output_format', 'PNG')
-            target_format = processed_image.parameters.get('target_format', output_format)
-            quality = processed_image.parameters.get('quality', 90)
+            output_format = params.get('output_format', 'PNG')
+            target_format = params.get('target_format', output_format)
+            quality = params.get('quality', 90)
             
             # Use target_format if available, otherwise output_format
             format_to_use = target_format.upper() if target_format else output_format.upper()

@@ -23,7 +23,6 @@ class ProcessedImage(models.Model):
         ('sharpen', 'Sharpening'),
         ('remove_background', 'Background Removal'),
         ('face_enhance', 'Face Enhancement'),
-        ('photo_restoration', 'Old Photo Restoration'),
         ('colorize_restore', 'Colorize and Restore'),
         ('compress', 'Compression'),
         ('convert', 'Format Conversion'),

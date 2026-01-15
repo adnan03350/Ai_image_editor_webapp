@@ -38,3 +38,11 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
                 sociallogin.connect(request, user)
             except User.DoesNotExist:
                 pass
+    
+    def save_user(self, request, sociallogin, form=None):
+        """Save user from social login."""
+        user = super().save_user(request, sociallogin, form)
+        # Ensure user is active
+        user.is_active = True
+        user.save()
+        return user

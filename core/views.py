@@ -13,6 +13,7 @@ from django.core.paginator import Paginator
 from django.core.files.base import ContentFile
 from .models import ProcessedImage
 from .serializers import ProcessedImageSerializer, ImageUploadSerializer
+from .permissions import can_use_method, get_allowed_methods
 
 
 class ProcessedImageViewSet(viewsets.ModelViewSet):
@@ -43,12 +44,60 @@ class ProcessedImageViewSet(viewsets.ModelViewSet):
 
 def dashboard(request):
     """Method selection page - accessible to all users."""
-    return render(request, 'core/methods.html')
+    # Get user subscription if authenticated
+    user_subscription = None
+    is_subscribed = False
+    if request.user.is_authenticated:
+        try:
+            user_subscription = request.user.subscription
+            if user_subscription and user_subscription.plan:
+                is_subscribed = user_subscription.is_active()
+        except:
+            pass
+    
+    # Get allowed methods for the user
+    all_methods = [
+        'super_resolution',
+        'colorize',
+        'colorize_restore',
+        'face_enhance',
+        'remove_background',
+        'denoise',
+        'sharpen',
+        'compress',
+        'convert',
+    ]
+    
+    method_permissions = {
+        method: can_use_method(request.user, method) for method in all_methods
+    }
+    
+    import json
+    return render(request, 'core/methods.html', {
+        'user_subscription': user_subscription,
+        'is_subscribed': is_subscribed,
+        'user': request.user,  # Ensure user is in context
+        'method_permissions': method_permissions,  # Permission map for each method
+        'method_permissions_json': json.dumps(method_permissions),  # JSON for JavaScript
+    })
 
 
 @ensure_csrf_cookie
 def method_detail(request, method_type):
     """Method detail page showing method information and upload functionality."""
+    # Check if user can use this method
+    if not can_use_method(request.user, method_type):
+        from django.contrib import messages
+        messages.warning(request, "This feature is not available in your current plan. Please subscribe or upgrade to unlock this image processing method.")
+        return redirect('payments:pricing')
+    
+    # Get user subscription if authenticated
+    user_subscription = None
+    if request.user.is_authenticated:
+        try:
+            user_subscription = request.user.subscription
+        except:
+            pass
     # Define method information
     methods = {
         'super_resolution': {
@@ -64,13 +113,6 @@ def method_detail(request, method_type):
             'icon': 'fa-palette',
             'gradient': 'from-purple-500 to-pink-600',
             'api_endpoint': 'colorize',
-        },
-        'photo_restoration': {
-            'name': 'Old Photo Restoration',
-            'description': 'Restore old, damaged photos using LaMa (GAN-based inpainting) and GFPGAN (face restoration). Removes scratches, cracks, tears, and enhances faces naturally while preserving identity.',
-            'icon': 'fa-brush',
-            'gradient': 'from-amber-500 to-orange-600',
-            'api_endpoint': 'restore-photo',
         },
         'colorize_restore': {
             'name': 'Colorize & Restore',
@@ -130,6 +172,7 @@ def method_detail(request, method_type):
     context = {
         'method_type': method_type,
         'method_info': method_info,
+        'user_subscription': user_subscription,
     }
     return render(request, 'core/method_detail.html', context)
 
@@ -148,7 +191,6 @@ def result_view(request, image_id):
             'sharpen': 'Sharpening',
             'remove_background': 'Background Removal',
             'face_enhance': 'Face Enhancement',
-            'photo_restoration': 'Old Photo Restoration',
             'colorize_restore': 'Colorize & Restore',
             'compress': 'Image Compression',
             'convert': 'Format Conversion',
