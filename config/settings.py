@@ -286,7 +286,9 @@ SOCIALACCOUNT_EMAIL_VERIFICATION = 'optional'
 
 # Security settings for production
 if not DEBUG:
-    SECURE_SSL_REDIRECT = True
+    # Disable SECURE_SSL_REDIRECT on Railway - Railway handles HTTPS at proxy level
+    # SECURE_SSL_REDIRECT = True  # Disabled for Railway
+    # Still use secure cookies if HTTPS is available (Railway provides this)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_BROWSER_XSS_FILTER = True
