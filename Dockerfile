@@ -49,4 +49,6 @@ RUN python manage.py collectstatic --noinput || true
 EXPOSE 8000
 
 # Run Gunicorn (supports PORT environment variable for cloud platforms)
-CMD gunicorn --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 300 config.wsgi:application
+# Production: Use gunicorn with proper workers
+# Workers = (2 * CPU cores) + 1
+CMD gunicorn --bind 0.0.0.0:${PORT:-8000} --workers ${GUNICORN_WORKERS:-2} --timeout 300 --max-requests 1000 --max-requests-jitter 50 --access-logfile - --error-logfile - config.wsgi:application
