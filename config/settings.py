@@ -30,8 +30,13 @@ if _allowed_hosts:
     else:
         ALLOWED_HOSTS = [_allowed_hosts.strip()]
 else:
-    # Default fallback - also allow Railway domains
-    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '*.up.railway.app']
+    # Default fallback - allow localhost and Railway domains
+    # Note: For production, explicitly set ALLOWED_HOSTS in environment variables
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+    # If running on Railway (detected by PORT env var), allow all Railway subdomains
+    # Django supports subdomain wildcards with leading dot
+    if env('PORT', default=None):
+        ALLOWED_HOSTS.append('.up.railway.app')  # Matches all *.up.railway.app subdomains
 
 # Application definition
 INSTALLED_APPS = [
