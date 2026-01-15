@@ -41,15 +41,16 @@ db.sqlite3-journal
 *~
 .DS_Store
 
-# Model directories - Include models in Docker image for Railway
+# Model directories - Commented out to INCLUDE models in Docker image
 # Note: Including models will increase image size significantly
-Colorizartion_&_Restoration/
-DeOldify/
-*.pth
-*.ckpt
-*.h5
-*.pb
-*.onnx
+# To exclude models, uncomment these lines:
+# Colorizartion_&_Restoration/
+# DeOldify/
+# *.pth
+# *.ckpt
+# *.h5
+# *.pb
+# *.onnx
 
 # Test files
 test_*.py
