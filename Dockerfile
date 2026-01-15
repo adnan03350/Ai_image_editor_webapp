@@ -35,6 +35,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Install only runtime system dependencies (no build tools = smaller image)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
+    libgl1 \
     libglx-mesa0 \
     libgl1-mesa-dri \
     libglib2.0-0 \
