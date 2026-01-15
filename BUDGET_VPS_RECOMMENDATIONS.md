@@ -39,14 +39,16 @@
 
 ## My Recommendation for You
 
-### **Start with Hetzner (€4.15/month)**
-- Cheapest option that should work
-- 2GB RAM is minimum but workable
-- You can always upgrade later
+### **⭐ Contabo (€4.99/month) - BEST VALUE** ⭐
+- **4GB RAM** - Perfect for AI models
+- **2 vCPU** - Better performance
+- **50GB SSD** - More storage
+- **Only €0.84 more** than Hetzner 2GB option
+- **Best price/performance ratio**
 
-### **If you can afford a bit more:**
-- **Hetzner €8.30/month** - 4GB RAM (much better for AI models)
-- **Contabo €4.99/month** - 4GB RAM (best value if it works well)
+### **Alternative (if Contabo not available):**
+- **Hetzner €4.15/month** - 2GB RAM (cheapest, but less RAM)
+- **Hetzner €8.30/month** - 4GB RAM (more expensive than Contabo)
 
 ## Minimum Requirements
 
@@ -95,15 +97,18 @@ If you want to save more, you can run without Docker Compose:
 
 ## My Final Recommendation
 
-**For your budget: Start with Hetzner €4.15/month (2GB RAM)**
+**⭐ Use Contabo VPS S SSD (€4.99/month) - BEST VALUE! ⭐**
 
 Why:
-- Cheapest option that works
-- 2GB RAM is enough if you:
-  - Process smaller images (1024px limit)
-  - Use 1 Gunicorn worker
-  - Don't run Celery (process synchronously)
-- Can upgrade to €8.30/month (4GB) later if needed
+- **4GB RAM** - Perfect for AI models (no memory issues)
+- **2 vCPU** - Better processing power
+- **Only €0.84 more** than Hetzner 2GB option
+- **Can use full features:**
+  - PostgreSQL (better than SQLite)
+  - Celery (async processing)
+  - 2 Gunicorn workers (better performance)
+  - Process images up to 2048px
+- **Best price/performance ratio** - No need to upgrade later!
 
 ## Setup for Budget VPS
 
