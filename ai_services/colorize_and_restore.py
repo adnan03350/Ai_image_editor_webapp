@@ -352,7 +352,10 @@ def colorize_and_restore(image: Image.Image) -> Image.Image:
         
     except RuntimeError as e:
         # Re-raise RuntimeErrors as-is (they already have good messages)
-        raise
+        # But avoid double-wrapping if it already says "Processing failed"
+        if "Processing failed" in str(e):
+            raise  # Re-raise as-is to avoid double-wrapping
+        raise RuntimeError(f"Colorize & Restore: {str(e)}") from e
     except FileNotFoundError as e:
         error_msg = f"Model files not found: {e}. Please ensure Colorizartion_&_Restoration directory exists with all required model files."
         logger.error("=" * 60)
@@ -362,7 +365,13 @@ def colorize_and_restore(image: Image.Image) -> Image.Image:
         logger.error("=" * 60)
         raise RuntimeError(error_msg) from e
     except Exception as e:
-        error_msg = f"Colorize & Restore processing failed: {str(e)}"
+        # Get the actual error message, avoiding double-wrapping
+        actual_error = str(e)
+        if "Processing failed" in actual_error:
+            # Already wrapped, use as-is
+            error_msg = actual_error
+        else:
+            error_msg = f"Colorize & Restore processing failed: {actual_error}"
         logger.error("=" * 60)
         logger.error(f"Unexpected error in colorize_and_restore: {e}")
         import traceback

@@ -130,9 +130,12 @@ def process_image_sync(image_id, mask_file=None):
             return True
             
         except Exception as e:
-            logger.error(f"Error processing image {image_id}: {e}")
+            error_msg = str(e)
+            logger.error(f"Error processing image {image_id}: {error_msg}")
+            import traceback
+            logger.error(traceback.format_exc())
             processed_image.status = 'failed'
-            processed_image.error_message = str(e)
+            processed_image.error_message = error_msg
             processed_image.save()
             raise
         
