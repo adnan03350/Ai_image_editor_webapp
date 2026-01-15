@@ -1,0 +1,91 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+*.txt
+!requirements.txt
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache
+.coverage
+htmlcov/
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+/media
+/staticfiles
+/static
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Model directories (will be downloaded at runtime or mounted)
+Colorizartion_&_Restoration/
+DeOldify/
+*.pth
+*.ckpt
+*.h5
+*.pb
+*.onnx
+
+# Test files
+test_*.py
+*_test.py
+comprehensive_test.py
+verify_*.py
+check_*.py
+diagnose_*.py
+reset_*.py
+add_*.py
+delete_*.py
+fix_*.py
+setup_*.py
+download_*.py
+
+# Scripts
+*.sh
+*.ps1
+*.bat
+
+# Config files (not needed in container)
+.env
+.env.local
+.env.*.local
+*.example
+!env.production.example
+
+# Railway/Render configs
+railway.json
+render.yaml
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Other
+node_modules/
+npm-debug.log
+yarn-error.log
