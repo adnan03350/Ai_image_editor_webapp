@@ -140,9 +140,8 @@ class SuperResolutionService(BaseAIService):
                 logger.info("Created basicsr.data.degradations in sys.modules during load_model")
             
             # Initialize RealESRGANer with the manually built model
-            # Use smaller tiling for CPU to reduce memory usage (tile=256 for CPU, 0 for GPU)
-            # Smaller tiles = less memory per tile but more processing time
-            tile_size = 0 if self.device.type == 'cuda' else 256
+            # Use tiling for CPU to reduce memory usage (tile=512 for CPU/VPS, 0 for GPU)
+            tile_size = 0 if self.device.type == 'cuda' else 512
             self.model = RealESRGANer(
                 scale=4,
                 model_path=str(model_path),
@@ -172,9 +171,9 @@ class SuperResolutionService(BaseAIService):
                 logger.warning("Had to create basicsr.data.degradations in process() - should have been created earlier")
             
             if isinstance(image, Image.Image):
-                # Limit input image size to prevent memory issues (max 1024px on longest side for Railway)
-                # Smaller size = less memory usage
-                max_size = 1024
+                # Limit input image size to prevent memory issues (max 2048px on longest side)
+                # VPS has more memory, so we can handle larger images
+                max_size = 2048
                 if max(image.size) > max_size:
                     ratio = max_size / max(image.size)
                     new_size = (int(image.size[0] * ratio), int(image.size[1] * ratio))

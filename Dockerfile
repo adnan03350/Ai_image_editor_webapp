@@ -64,7 +64,7 @@ RUN find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true && \
 EXPOSE 8000
 
 # Create entrypoint script
-RUN printf '#!/bin/bash\nset -e\npython manage.py migrate --noinput || true\npython manage.py collectstatic --noinput || true\nexec gunicorn --bind 0.0.0.0:${PORT:-8000} --workers ${GUNICORN_WORKERS:-1} --timeout 300 --max-requests 1000 --max-requests-jitter 50 --access-logfile - --error-logfile - config.wsgi:application\n' > /entrypoint.sh && chmod +x /entrypoint.sh
+RUN printf '#!/bin/bash\nset -e\npython manage.py migrate --noinput || true\npython manage.py collectstatic --noinput || true\nexec gunicorn --bind 0.0.0.0:${PORT:-8000} --workers ${GUNICORN_WORKERS:-2} --timeout 300 --max-requests 1000 --max-requests-jitter 50 --access-logfile - --error-logfile - config.wsgi:application\n' > /entrypoint.sh && chmod +x /entrypoint.sh
 
 # Run entrypoint script
 CMD ["/entrypoint.sh"]
