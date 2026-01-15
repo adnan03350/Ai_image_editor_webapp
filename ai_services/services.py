@@ -140,11 +140,13 @@ class SuperResolutionService(BaseAIService):
                 logger.info("Created basicsr.data.degradations in sys.modules during load_model")
             
             # Initialize RealESRGANer with the manually built model
+            # Use tiling to reduce memory usage (tile=512 for CPU, 0 for GPU)
+            tile_size = 0 if self.device.type == 'cuda' else 512
             self.model = RealESRGANer(
                 scale=4,
                 model_path=str(model_path),
                 model=model,  # Use the manually built model architecture
-                tile=0,
+                tile=tile_size,  # Enable tiling for CPU to reduce memory
                 tile_pad=10,
                 pre_pad=0,
                 half=self.device.type == 'cuda',
@@ -169,6 +171,14 @@ class SuperResolutionService(BaseAIService):
                 logger.warning("Had to create basicsr.data.degradations in process() - should have been created earlier")
             
             if isinstance(image, Image.Image):
+                # Limit input image size to prevent memory issues (max 2048px on longest side)
+                max_size = 2048
+                if max(image.size) > max_size:
+                    ratio = max_size / max(image.size)
+                    new_size = (int(image.size[0] * ratio), int(image.size[1] * ratio))
+                    logger.info(f"Resizing large image from {image.size} to {new_size} to reduce memory usage")
+                    image = image.resize(new_size, Image.Resampling.LANCZOS)
+                
                 img_array = np.array(image.convert('RGB'))
             else:
                 img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
@@ -176,17 +186,36 @@ class SuperResolutionService(BaseAIService):
             # Real-ESRGAN expects BGR format
             img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
             
+            # Clear memory before processing
+            import gc
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
+            
             # Process with Real-ESRGAN
             output, _ = self.model.enhance(img_bgr, outscale=4)
             
+            # Clear memory after processing
+            del img_bgr, img_array
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
+            
             # Convert back to RGB
             output_rgb = cv2.cvtColor(output, cv2.COLOR_BGR2RGB)
+            del output
+            gc.collect()
             
             return Image.fromarray(output_rgb)
         except Exception as e:
             logger.error(f"Super-resolution processing failed: {e}")
             import traceback
             logger.error(traceback.format_exc())
+            # Cleanup on error
+            import gc
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
             raise
 
 
