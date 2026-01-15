@@ -5,7 +5,8 @@ FROM python:3.11-slim as builder
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
 
 # Install minimal system dependencies for building
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -17,7 +18,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install --user --no-cache-dir -r requirements.txt
+    pip install --user --no-cache-dir -r requirements.txt && \
+    find /root/.local -type d -name __pycache__ -exec rm -r {} + 2>/dev/null || true && \
+    find /root/.local -type f -name "*.pyc" -delete && \
+    find /root/.local -type f -name "*.pyo" -delete
 
 # Final stage - minimal runtime image
 FROM python:3.11-slim
@@ -49,8 +53,11 @@ WORKDIR /app
 # Copy project files (excludes files in .dockerignore)
 COPY . .
 
-# Create necessary directories
-RUN mkdir -p /app/media /app/staticfiles /app/ai_models
+# Clean up and create necessary directories
+RUN find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true && \
+    find . -type f -name "*.pyc" -delete && \
+    find . -type f -name "*.pyo" -delete && \
+    mkdir -p /app/media /app/staticfiles /app/ai_models
 
 # Expose port
 EXPOSE 8000
