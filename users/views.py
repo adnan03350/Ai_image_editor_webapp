@@ -1,6 +1,8 @@
 """
 Views for users app.
 """
+import logging
+import os
 from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -12,6 +14,49 @@ from django.views.decorators.http import require_http_methods
 from django.contrib.auth.decorators import login_required
 from .models import User
 from .serializers import UserRegistrationSerializer, UserSerializer, LoginSerializer
+
+logger = logging.getLogger(__name__)
+
+
+def _ensure_google_oauth_ready(request):
+    """
+    Prevent 500 errors on /accounts/google/login/ when SocialApp/Site is missing or mis-linked.
+    Returns (ready: bool, message: str|None).
+    """
+    try:
+        from allauth.socialaccount.models import SocialApp
+        from django.contrib.sites.shortcuts import get_current_site
+
+        site = get_current_site(request)
+
+        # Find any Google SocialApp (common misconfig: app exists but isn't linked to current Site)
+        app = SocialApp.objects.filter(provider='google').first()
+
+        # If no SocialApp exists, try to create one from env vars (optional)
+        if not app:
+            client_id = os.environ.get('GOOGLE_OAUTH_CLIENT_ID')
+            client_secret = os.environ.get('GOOGLE_OAUTH_CLIENT_SECRET')
+            if not client_id or not client_secret:
+                return False, (
+                    "Google sign-in is not configured yet. "
+                    "Please add Google OAuth credentials in Admin → Social applications, "
+                    "and link it to your Site."
+                )
+            app = SocialApp.objects.create(
+                provider='google',
+                name='Google',
+                client_id=client_id,
+                secret=client_secret,
+            )
+
+        # Ensure app is linked to this Site
+        if site and not app.sites.filter(id=site.id).exists():
+            app.sites.add(site)
+
+        return True, None
+    except Exception as e:
+        logger.exception("Google OAuth readiness check failed: %s", e)
+        return False, "Google sign-in is temporarily unavailable. Please try again in a moment."
 
 
 class RegisterView(generics.CreateAPIView):
@@ -71,6 +116,8 @@ def login_page(request):
     if request.user.is_authenticated:
         return redirect('core:dashboard')
     
+    google_oauth_ready, google_oauth_message = _ensure_google_oauth_ready(request)
+
     if request.method == 'POST':
         serializer = LoginSerializer(data=request.POST)
         if serializer.is_valid():
@@ -79,9 +126,24 @@ def login_page(request):
             token, created = Token.objects.get_or_create(user=user)
             return redirect('core:dashboard')
         else:
-            return render(request, 'core/login.html', {'error': 'Invalid credentials'})
+            return render(
+                request,
+                'core/login.html',
+                {
+                    'error': 'Invalid credentials',
+                    'google_oauth_ready': google_oauth_ready,
+                    'google_oauth_message': google_oauth_message,
+                },
+            )
     
-    return render(request, 'core/login.html')
+    return render(
+        request,
+        'core/login.html',
+        {
+            'google_oauth_ready': google_oauth_ready,
+            'google_oauth_message': google_oauth_message,
+        },
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -90,6 +152,8 @@ def register_page(request):
     if request.user.is_authenticated:
         return redirect('core:dashboard')
     
+    google_oauth_ready, google_oauth_message = _ensure_google_oauth_ready(request)
+
     if request.method == 'POST':
         serializer = UserRegistrationSerializer(data=request.POST)
         if serializer.is_valid():
@@ -98,9 +162,24 @@ def register_page(request):
             token, created = Token.objects.get_or_create(user=user)
             return redirect('core:dashboard')
         else:
-            return render(request, 'core/register.html', {'errors': serializer.errors})
+            return render(
+                request,
+                'core/register.html',
+                {
+                    'errors': serializer.errors,
+                    'google_oauth_ready': google_oauth_ready,
+                    'google_oauth_message': google_oauth_message,
+                },
+            )
     
-    return render(request, 'core/register.html')
+    return render(
+        request,
+        'core/register.html',
+        {
+            'google_oauth_ready': google_oauth_ready,
+            'google_oauth_message': google_oauth_message,
+        },
+    )
 
 
 @login_required

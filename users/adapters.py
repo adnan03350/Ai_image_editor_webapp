@@ -5,6 +5,9 @@ from allauth.account.adapter import DefaultAccountAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 from django.http import HttpRequest
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class CustomAccountAdapter(DefaultAccountAdapter):
@@ -35,7 +38,11 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
             try:
                 user = User.objects.get(email=email)
                 # Connect the social account to existing user
-                sociallogin.connect(request, user)
+                try:
+                    sociallogin.connect(request, user)
+                except Exception as e:
+                    # Never crash the OAuth flow with 500; log and let allauth continue.
+                    logger.exception("Failed to connect Google account to existing user %s: %s", user.id, e)
             except User.DoesNotExist:
                 pass
     
