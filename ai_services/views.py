@@ -4,10 +4,12 @@ Views for AI services app.
 import logging
 import json
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes, parser_classes
+from rest_framework.decorators import api_view, permission_classes, parser_classes, renderer_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.renderers import JSONRenderer
 from rest_framework.parsers import MultiPartParser, FormParser
+from django.urls import reverse
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.core.files.base import ContentFile
 from PIL import Image
@@ -171,6 +173,12 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
             parameters=params,
             status='pending'
         )
+        logger.info(
+            "Created ProcessedImage id=%s type=%s user=%s",
+            processed_image.id,
+            processed_image.process_type,
+            processed_image.user_id,
+        )
         
         # Store mask file temporarily for object removal (if provided)
         # Attach mask file to processed_image for access during async processing
@@ -182,9 +190,14 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
         
         # Store image ID in session for anonymous users
         if not request.user.is_authenticated:
-            if 'processed_images' not in request.session:
-                request.session['processed_images'] = []
-            request.session['processed_images'].append(processed_image.id)
+            session_images = request.session.get('processed_images')
+            if not isinstance(session_images, list):
+                session_images = []
+            # Store as plain int (JSON-serializable) and avoid duplicates
+            if processed_image.id not in session_images:
+                session_images.append(processed_image.id)
+            request.session['processed_images'] = session_images
+            request.session.modified = True
             request.session.save()
         
         # Increment usage counter (before processing starts)
@@ -225,7 +238,23 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
             processed_image,
             context={'request': request}
         )
-        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
+        payload = dict(response_serializer.data)
+        # Provide explicit URLs so frontend doesn't guess endpoints
+        status_url = request.build_absolute_uri(
+            reverse('ai_services:get_process_status', kwargs={'image_id': processed_image.id})
+        )
+        # For anonymous users (and to be robust on mobile/HTTP), include token in status URL
+        if processed_image.access_token:
+            status_url = f"{status_url}?token={processed_image.access_token}"
+        payload.update(
+            {
+                'status_url': status_url,
+                'result_url': request.build_absolute_uri(
+                    reverse('core:result', kwargs={'image_id': processed_image.id})
+                ),
+            }
+        )
+        return Response(payload, status=status.HTTP_201_CREATED)
         
     except Exception as e:
         logger.error(f"Error uploading image: {e}")
@@ -237,6 +266,7 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
 
 @api_view(['POST'])
 @permission_classes([])  # Allow anonymous access
+@renderer_classes([JSONRenderer])  # Always return JSON (frontend polling relies on JSON)
 @parser_classes([MultiPartParser, FormParser])
 def upload_and_process(request):
     """Upload image and start processing. Public view endpoint."""
@@ -245,24 +275,39 @@ def upload_and_process(request):
 
 @api_view(['GET'])
 @permission_classes([])  # Allow anonymous access
+@renderer_classes([JSONRenderer])  # Always return JSON (frontend polling relies on JSON)
 def get_process_status(request, image_id):
     """Get processing status of an image."""
     try:
         processed_image = ProcessedImage.objects.get(pk=image_id)
+
+        # Token-based access (fixes production session/cookie issues)
+        token = None
+        try:
+            token = request.query_params.get('token')
+        except Exception:
+            token = request.GET.get('token')
+        if not token:
+            token = request.headers.get('X-Image-Token')
         
         # Check if user has access (authenticated users see their own, anonymous users see session images)
-        if request.user.is_authenticated:
+        if token and processed_image.access_token and token == processed_image.access_token:
+            # Allowed via token
+            pass
+        elif request.user.is_authenticated:
             if processed_image.user != request.user:
                 return Response(
-                    {'error': 'Image not found'},
+                    {'error': 'Image not found', 'code': 'not_found'},
                     status=status.HTTP_404_NOT_FOUND
                 )
         else:
             # Anonymous users can only access images in their session
             session_images = request.session.get('processed_images', [])
-            if processed_image.id not in session_images:
+            # Be robust: depending on session serializer/migrations, ids could be stored as str
+            session_image_ids = {str(x) for x in session_images} if isinstance(session_images, list) else set()
+            if str(processed_image.id) not in session_image_ids:
                 return Response(
-                    {'error': 'Image not found'},
+                    {'error': 'Image not found', 'code': 'not_found'},
                     status=status.HTTP_404_NOT_FOUND
                 )
         
@@ -270,16 +315,27 @@ def get_process_status(request, image_id):
             processed_image,
             context={'request': request}
         )
-        return Response(serializer.data)
+        payload = dict(serializer.data)
+        # Always include status_url so frontend can keep polling the same URL
+        status_url = request.build_absolute_uri(
+            reverse('ai_services:get_process_status', kwargs={'image_id': processed_image.id})
+        )
+        if processed_image.access_token:
+            status_url = f"{status_url}?token={processed_image.access_token}"
+        payload['status_url'] = status_url
+        payload['result_url'] = request.build_absolute_uri(
+            reverse('core:result', kwargs={'image_id': processed_image.id})
+        )
+        return Response(payload)
         
     except ProcessedImage.DoesNotExist:
         return Response(
-            {'error': 'Image not found'},
+            {'error': 'Image not found', 'code': 'not_found'},
             status=status.HTTP_404_NOT_FOUND
         )
     except (ValueError, TypeError):
         return Response(
-            {'error': 'Invalid image ID'},
+            {'error': 'Invalid image ID', 'code': 'invalid_id'},
             status=status.HTTP_400_BAD_REQUEST
         )
 

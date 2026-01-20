@@ -286,11 +286,26 @@ SOCIALACCOUNT_EMAIL_VERIFICATION = 'optional'
 
 # Security settings for production
 if not DEBUG:
-    # Disable SECURE_SSL_REDIRECT on Railway - Railway handles HTTPS at proxy level
-    # SECURE_SSL_REDIRECT = True  # Disabled for Railway
-    # Still use secure cookies if HTTPS is available (Railway provides this)
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    # IMPORTANT:
+    # - On Railway / behind a proxy with HTTPS termination, you can enable secure cookies.
+    # - On a fresh VPS accessed over plain HTTP (no SSL yet), secure cookies will BREAK sessions,
+    #   which makes the frontend appear "stuck" on processing because status polling can't
+    #   access the same session.
+    USE_HTTPS = env.bool('USE_HTTPS', default=False)
+
+    # If you're behind a reverse proxy that terminates SSL (e.g. Nginx), enable this so Django
+    # correctly detects HTTPS when the proxy sends X-Forwarded-Proto.
+    if USE_HTTPS:
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+    # Keep redirects disabled by default (Railway / many proxies already handle HTTPS redirects).
+    # If you enable HTTPS on your VPS and want Django to redirect HTTP -> HTTPS, set:
+    # SECURE_SSL_REDIRECT=True in environment.
+    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=False)
+
+    # Only mark cookies as Secure when HTTPS is actually in use.
+    SESSION_COOKIE_SECURE = USE_HTTPS
+    CSRF_COOKIE_SECURE = USE_HTTPS
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'

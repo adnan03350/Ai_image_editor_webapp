@@ -803,6 +803,7 @@ function drawBbox() {
                 }
                 
                 const data = await response.json();
+                console.log('[AI] Upload response:', data);
                 
                 // Check if it's a monthly limit error (403 status or error message)
                 if (!response.ok && (response.status === 403 || data.error === 'Monthly limit reached' || data.message?.includes('monthly limit') || data.message?.includes('limit reached'))) {
@@ -815,7 +816,12 @@ function drawBbox() {
                     sessionStorage.setItem('selectedMethod', methodType);
                     // Poll for status and redirect when complete
                     const imageId = data.id || data.image_id;
-                    pollStatusAndRedirect(imageId, methodType);
+                    const statusUrl = data.status_url || `/api/ai/status/${imageId}/`;
+                    const token = data.access_token || data.token || null;
+                    if (token) {
+                        sessionStorage.setItem(`imageToken:${imageId}`, token);
+                    }
+                    pollStatusAndRedirect(imageId, methodType, statusUrl, token);
                 } else {
                     throw new Error(data.error || data.detail || 'Processing failed');
                 }
@@ -835,7 +841,7 @@ function drawBbox() {
     } // End of if (processBtn)
 
     // Poll status and redirect
-    function pollStatusAndRedirect(imageId, methodType) {
+    function pollStatusAndRedirect(imageId, methodType, statusUrl, token) {
     const progressBar = document.getElementById('loading-progress-bar');
     let progress = 0;
     const progressInterval = setInterval(() => {
@@ -844,17 +850,49 @@ function drawBbox() {
         progressBar.style.width = progress + '%';
     }, 500);
     
+    const startedAt = Date.now();
     const interval = setInterval(async () => {
         try {
-            const response = await fetch(`/api/ai/status/${imageId}/`);
-            const data = await response.json();
+            // Hard timeout: if the task runs too long, stop and show an actionable message
+            if (Date.now() - startedAt > 12 * 60 * 1000) { // 12 minutes
+                throw new Error('Processing is taking too long. Please open the Result page from History/Refresh, or try a smaller image.');
+            }
+
+            const url = statusUrl || `/api/ai/status/${imageId}/`;
+            const headers = {};
+            const tokenToUse = token || sessionStorage.getItem(`imageToken:${imageId}`);
+            if (tokenToUse) {
+                // Prefer query-param URL already containing token; header is backup
+                headers['X-Image-Token'] = tokenToUse;
+            }
+
+            const response = await fetch(url, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers,
+            });
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (e) {
+                // Non-JSON response (e.g. proxy error page)
+            }
+
+            if (!response.ok) {
+                const msg = (data && (data.error || data.detail)) || `Status check failed (HTTP ${response.status})`;
+                throw new Error(msg);
+            }
             
+            console.log('[AI] Status:', data);
+
             if (data.status === 'completed') {
                 clearInterval(interval);
                 clearInterval(progressInterval);
                 progressBar.style.width = '100%';
                 setTimeout(() => {
-                    window.location.href = `/result/${imageId}/?method=${methodType}`;
+                    const tokenToUse = token || sessionStorage.getItem(`imageToken:${imageId}`);
+                    const tokenQs = tokenToUse ? `&token=${encodeURIComponent(tokenToUse)}` : '';
+                    window.location.href = `/result/${imageId}/?method=${methodType}${tokenQs}`;
                 }, 500);
             } else if (data.status === 'failed') {
                 clearInterval(interval);
@@ -873,6 +911,11 @@ function drawBbox() {
             }
         } catch (error) {
             console.error('Error polling status:', error);
+            clearInterval(interval);
+            clearInterval(progressInterval);
+            document.getElementById('loading-overlay').classList.add('hidden');
+            processBtn.disabled = false;
+            alert('Processing status error: ' + (error?.message || error));
         }
     }, 2000);
     }

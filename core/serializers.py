@@ -9,13 +9,14 @@ class ProcessedImageSerializer(serializers.ModelSerializer):
     """Serializer for ProcessedImage model."""
     original_image_url = serializers.SerializerMethodField()
     processed_image_url = serializers.SerializerMethodField()
+    access_token = serializers.CharField(read_only=True)
     
     class Meta:
         model = ProcessedImage
         fields = (
             'id', 'original_image', 'processed_image', 'original_image_url',
             'processed_image_url', 'process_type', 'status', 'error_message',
-            'parameters', 'task_id', 'created_at', 'completed_at'
+            'parameters', 'task_id', 'access_token', 'created_at', 'completed_at'
         )
         read_only_fields = ('status', 'error_message', 'task_id', 'created_at', 'completed_at')
     

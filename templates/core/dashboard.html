@@ -496,6 +496,7 @@ processBtn.addEventListener('click', async () => {
         });
         
         const data = await response.json();
+        console.log('[AI] Upload response:', data);
         
         // Check if it's a monthly limit error (403 status or error message)
         if (!response.ok && (response.status === 403 || data.error === 'Monthly limit reached' || data.message?.includes('monthly limit') || data.message?.includes('limit reached'))) {
@@ -508,12 +509,17 @@ processBtn.addEventListener('click', async () => {
         }
         
         currentImageId = data.id;
+        const token = data.access_token || data.token || null;
+        if (token) {
+            sessionStorage.setItem(`imageToken:${data.id}`, token);
+        }
         
         processingOptions.classList.add('hidden');
         document.getElementById('processing-status').classList.remove('hidden');
         document.getElementById('processing-status').scrollIntoView({ behavior: 'smooth', block: 'center' });
         
-        pollStatus(data.id);
+        const statusUrl = data.status_url || `/api/ai/status/${data.id}/`;
+        pollStatus(data.id, statusUrl, token);
     } catch (error) {
         console.error('Error:', error);
         hideLoadingAnimation();
@@ -598,7 +604,7 @@ function disableButtons(disabled) {
 }
 
 // Poll status with progress animation
-function pollStatus(imageId) {
+function pollStatus(imageId, statusUrl, token) {
     let progress = 0;
     const progressBar = document.getElementById('progress-bar');
     const progressInterval = setInterval(() => {
@@ -607,11 +613,39 @@ function pollStatus(imageId) {
         progressBar.style.width = progress + '%';
     }, 500);
     
+    const startedAt = Date.now();
     const interval = setInterval(async () => {
         try {
-            const response = await fetch(`/api/ai/status/${imageId}/`);
-            const data = await response.json();
+            if (Date.now() - startedAt > 12 * 60 * 1000) { // 12 minutes
+                throw new Error('Processing is taking too long. Please refresh or try a smaller image.');
+            }
+
+            const url = statusUrl || `/api/ai/status/${imageId}/`;
+            const headers = {};
+            const tokenToUse = token || sessionStorage.getItem(`imageToken:${imageId}`);
+            if (tokenToUse) {
+                headers['X-Image-Token'] = tokenToUse;
+            }
+
+            const response = await fetch(url, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers,
+            });
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (e) {
+                // Non-JSON response (e.g. proxy error page)
+            }
+
+            if (!response.ok) {
+                const msg = (data && (data.error || data.detail)) || `Status check failed (HTTP ${response.status})`;
+                throw new Error(msg);
+            }
             
+            console.log('[AI] Status:', data);
+
             if (data.status === 'completed') {
                 clearInterval(interval);
                 clearInterval(progressInterval);
@@ -642,6 +676,7 @@ function pollStatus(imageId) {
             console.error('Error polling status:', error);
             hideLoadingAnimation();
             disableButtons(false);
+            alert('Processing status error: ' + (error?.message || error));
         }
     }, 2000);
 }
