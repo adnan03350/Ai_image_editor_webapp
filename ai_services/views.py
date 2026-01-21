@@ -148,22 +148,19 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
         # No subscription/usage tracking in free mode
         
         # Try to use Celery if available, otherwise process synchronously
+        # Super resolution and remove_background are CPU-intensive and should use Celery when available
         # Object removal with mask must be processed synchronously to handle mask file
         try:
-            # Background removal is CPU-heavy and can appear "stuck" in Celery on small VPSes
-            # (model load per worker / worker recycling). Run it synchronously for reliability/speed.
-            if check_celery_available() and process_type not in ('remove_object', 'remove_background'):
-                # Use Celery for async processing (except object removal which needs mask file)
+            if check_celery_available() and process_type not in ('remove_object',):
+                # Use Celery for async processing (super_resolution, remove_background, etc.)
                 task = process_image.delay(processed_image.id)
                 processed_image.task_id = task.id
                 processed_image.save()
+                logger.info(f"Queued {process_type} task {task.id} for async processing")
             else:
                 # Process synchronously (required for object removal with mask, or if Celery unavailable)
-                # Removed: remove_object synchronous processing
-                if False:
-                    logger.info("Processing object removal synchronously (mask file handling)")
-                else:
-                    logger.info("Celery not available, processing synchronously")
+                # WARNING: Super resolution can take 30-120 seconds on large images
+                logger.info(f"Processing {process_type} synchronously (Celery unavailable)")
                 process_image_sync(processed_image.id)
         except Exception as e:
             # If Celery fails, fallback to synchronous
@@ -310,18 +307,10 @@ def sharpen(request):
 
 @api_view(['POST'])
 @permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
-@renderer_classes([JSONRenderer])  # Always return JSON (frontend relies on JSON)
 @parser_classes([MultiPartParser, FormParser])
 def remove_background(request):
     """Remove background from image."""
-    try:
-        return _upload_and_process_internal(request, process_type_override='remove_background')
-    except Exception as e:
-        logger.exception("remove_background failed")
-        return Response(
-            {"error": "remove_background_failed", "detail": str(e)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
+    return _upload_and_process_internal(request, process_type_override='remove_background')
 
 
 @api_view(['POST'])

@@ -171,13 +171,13 @@ class SuperResolutionService(BaseAIService):
                 logger.warning("Had to create basicsr.data.degradations in process() - should have been created earlier")
             
             if isinstance(image, Image.Image):
-                # Limit input image size to prevent memory issues (max 2048px on longest side)
-                # VPS has more memory, so we can handle larger images
-                max_size = 2048
+                # Limit input image size to prevent memory issues and processing timeouts
+                # Super resolution is CPU/GPU intensive - limit to 1024px to ensure reasonable processing time
+                max_size = 1024
                 if max(image.size) > max_size:
                     ratio = max_size / max(image.size)
                     new_size = (int(image.size[0] * ratio), int(image.size[1] * ratio))
-                    logger.info(f"Resizing large image from {image.size} to {new_size} to reduce memory usage")
+                    logger.info(f"Resizing large image from {image.size} to {new_size} for super resolution (max {max_size}px)")
                     image = image.resize(new_size, Image.Resampling.LANCZOS)
                 
                 img_array = np.array(image.convert('RGB'))
