@@ -172,6 +172,20 @@ def _load_models():
                             "ZeroScratches snapshot missing: "
                             f"{local_snapshot}\n\nTREE:\n{_tree_view(os.path.join(MODEL_DIR, 'weights'))}"
                         )
+                    # FAIL FAST: ZeroScratches requires these exact files under the snapshot folder
+                    required = [
+                        os.path.join(local_snapshot, "detection", "FT_Epoch_latest.pt"),
+                        os.path.join(local_snapshot, "restoration", "VAE_A_quality", "latest_net_G.pth"),
+                        os.path.join(local_snapshot, "restoration", "VAE_B_scratch", "latest_net_G.pth"),
+                        os.path.join(local_snapshot, "restoration", "mapping_Patch_Attention", "latest_net_mapping_net.pth"),
+                    ]
+                    missing = [p for p in required if not os.path.exists(p)]
+                    if missing:
+                        raise FileNotFoundError(
+                            "ZeroScratches snapshot is incomplete. Missing:\n- "
+                            + "\n- ".join(missing)
+                            + f"\n\nTREE:\n{_tree_view(local_snapshot)}"
+                        )
                     return local_snapshot
                 huggingface_hub.snapshot_download = _snapshot_download_local_only  # type: ignore[attr-defined]
             except Exception:
