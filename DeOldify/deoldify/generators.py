@@ -11,9 +11,12 @@ from .dataset import *
 # Weights are implicitly read from ./models/ folder
 def gen_inference_wide(
     root_folder: Path, weights_name: str, nf_factor: int = 2, arch=models.resnet101) -> Learner:
+    weights_path = root_folder / "models" / f"{weights_name}.pth"
+    if not weights_path.exists():
+        raise FileNotFoundError(f"DeOldify weights missing: {weights_path}")
     data = get_dummy_databunch()
     learn = gen_learner_wide(
-        data=data, gen_loss=F.l1_loss, nf_factor=nf_factor, arch=arch
+        data=data, gen_loss=F.l1_loss, nf_factor=nf_factor, arch=arch, pretrained=False
     )
     learn.path = root_folder
     learn.load(weights_name)
@@ -22,11 +25,12 @@ def gen_inference_wide(
 
 
 def gen_learner_wide(
-    data: ImageDataBunch, gen_loss, arch=models.resnet101, nf_factor: int = 2
+    data: ImageDataBunch, gen_loss, arch=models.resnet101, nf_factor: int = 2, pretrained: bool = False
 ) -> Learner:
     return unet_learner_wide(
         data,
         arch=arch,
+        pretrained=pretrained,
         wd=1e-3,
         blur=True,
         norm_type=NormType.Spectral,
@@ -84,9 +88,12 @@ def unet_learner_wide(
 # Weights are implicitly read from ./models/ folder
 def gen_inference_deep(
     root_folder: Path, weights_name: str, arch=models.resnet34, nf_factor: float = 1.5) -> Learner:
+    weights_path = root_folder / "models" / f"{weights_name}.pth"
+    if not weights_path.exists():
+        raise FileNotFoundError(f"DeOldify weights missing: {weights_path}")
     data = get_dummy_databunch()
     learn = gen_learner_deep(
-        data=data, gen_loss=F.l1_loss, arch=arch, nf_factor=nf_factor
+        data=data, gen_loss=F.l1_loss, arch=arch, nf_factor=nf_factor, pretrained=False
     )
     learn.path = root_folder
     learn.load(weights_name)
@@ -95,11 +102,12 @@ def gen_inference_deep(
 
 
 def gen_learner_deep(
-    data: ImageDataBunch, gen_loss, arch=models.resnet34, nf_factor: float = 1.5
+    data: ImageDataBunch, gen_loss, arch=models.resnet34, nf_factor: float = 1.5, pretrained: bool = False
 ) -> Learner:
     return unet_learner_deep(
         data,
         arch,
+        pretrained=pretrained,
         wd=1e-3,
         blur=True,
         norm_type=NormType.Spectral,

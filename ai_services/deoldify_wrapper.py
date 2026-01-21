@@ -21,13 +21,10 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-def try_load_deoldify():
+def load_deoldify_or_raise():
     """
-    Try to load DeOldify model.
-    Returns (colorizer, model_type) or (None, None) if not available.
-    
-    Note: DeOldify requires manual setup by cloning the repository.
-    See DEOLDIFY_SETUP.md for detailed instructions.
+    Load DeOldify model from the bundled local `DeOldify/` folder.
+    Returns (colorizer, model_type) or raises RuntimeError with full details.
     """
     try:
         import torch
@@ -47,8 +44,20 @@ def try_load_deoldify():
                 break
         
         if not deoldify_path:
-            logger.debug("DeOldify not found. For realistic colorization, see DEOLDIFY_SETUP.md")
-            return None, None
+            raise RuntimeError(f"DeOldify folder not found. Searched: {', '.join([str(p) for p in deoldify_paths])}")
+
+        # Hard block runtime downloads: DeOldify must load weights from local disk.
+        # DeOldify fastai expects weights under <root>/models/<weights_name>.pth
+        required = [
+            deoldify_path / "models" / "ColorizeArtistic_gen.pth",
+            deoldify_path / "models" / "ColorizeStable_gen.pth",
+        ]
+        if not any(p.exists() for p in required):
+            missing = "\n".join([f"- {p}" for p in required])
+            raise FileNotFoundError(f"DeOldify weights missing:\n{missing}")
+
+        # Ensure Torch doesn't try to use a global cache for downloads.
+        os.environ["TORCH_HOME"] = str(deoldify_path / "models")
         
         # Add DeOldify to path
         if str(deoldify_path) not in sys.path:
@@ -80,12 +89,9 @@ def try_load_deoldify():
                 logger.info("DeOldify ColorizeStable model loaded successfully")
                 return colorizer, 'stable'
             except Exception as e2:
-                logger.debug(f"Failed to load DeOldify Stable model: {e2}")
-                return None, None
+                raise RuntimeError(f"Failed to load DeOldify models. Artistic error: {e}. Stable error: {e2}")
                 
     except ImportError as e:
-        logger.debug(f"DeOldify not available (expected if not installed): {e}")
-        return None, None
+        raise RuntimeError(f"DeOldify import failed: {e}") from e
     except Exception as e:
-        logger.debug(f"Error loading DeOldify: {e}")
-        return None, None
+        raise RuntimeError(f"Error loading DeOldify: {e}") from e

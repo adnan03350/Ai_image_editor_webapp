@@ -237,16 +237,12 @@ class ColorizationService(BaseAIService):
         """Load DeOldify GAN-based colorization model."""
         if not self.model_loaded:
             try:
-                from .deoldify_wrapper import try_load_deoldify
-                self.deoldify_colorizer, self.deoldify_model_type = try_load_deoldify()
-                if self.deoldify_colorizer:
-                    logger.info(f"DeOldify {self.deoldify_model_type} GAN model loaded successfully")
-                else:
-                    logger.warning("DeOldify not available. For realistic colorization, clone DeOldify repository. See DEOLDIFY_SETUP.md")
+                from .deoldify_wrapper import load_deoldify_or_raise
+                self.deoldify_colorizer, self.deoldify_model_type = load_deoldify_or_raise()
+                logger.info(f"DeOldify {self.deoldify_model_type} GAN model loaded successfully")
             except Exception as e:
-                logger.warning(f"DeOldify not available: {e}")
-                self.deoldify_colorizer = None
-                self.deoldify_model_type = None
+                # Fail fast with a clear error (no silent fallback)
+                raise
             self.model_loaded = True
     
     def process(self, image, **kwargs):
@@ -653,8 +649,10 @@ class ColorizeAndRestoreService(BaseAIService):
             logger.info(f"Input: size={image.size}, mode={image.mode}")
             logger.info("=" * 60)
 
-            # Call the single pipeline function
-            result = self.colorize_restore_func(image)
+            raise RuntimeError(
+                "ColorizeAndRestoreService is file-path based. "
+                "It must be executed via tasks using ProcessedImage.original_image.path."
+            )
             
             # Validate result
             if result is None:

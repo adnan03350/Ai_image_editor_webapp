@@ -7,19 +7,79 @@ import os
 import sys
 import logging
 import types
+from uuid import uuid4
 from PIL import Image
 import numpy as np
 import cv2
 import torch
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-# Path to local model directory
+# Path to local model directory (Docker/Linux: /app/Colorizartion_&_Restoration/Colorizartion_&_Restoration)
 MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(__file__)),
-    'Colorizartion_&_Restoration',
-    'Colorizartion_&_Restoration'
+    str(getattr(settings, "BASE_DIR", os.path.dirname(os.path.dirname(__file__)))),
+    "Colorizartion_&_Restoration",
+    "Colorizartion_&_Restoration",
 )
+
+
+def _tree_view(root: str, max_depth: int = 6, max_entries: int = 400) -> str:
+    """Return a deterministic tree view for diagnostics (no external deps)."""
+    root = os.path.abspath(root)
+    if not os.path.exists(root):
+        return f"{root}\n  [MISSING]"
+    lines = [root]
+    count = 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel = os.path.relpath(dirpath, root)
+        depth = 0 if rel == "." else rel.count(os.sep) + 1
+        if depth > max_depth:
+            dirnames[:] = []
+            continue
+        dirnames.sort()
+        filenames.sort()
+        indent = "  " * depth
+        if rel != ".":
+            lines.append(f"{indent}{os.path.basename(dirpath)}/")
+            count += 1
+        for fn in filenames:
+            lines.append(f"{indent}  {fn}")
+            count += 1
+            if count >= max_entries:
+                lines.append(f"{indent}  ... (truncated)")
+                return "\n".join(lines)
+    return "\n".join(lines)
+
+
+def _find_unique_file(root: str, filename: str) -> str:
+    """Scan root recursively and return a single matching file path or raise."""
+    matches: list[str] = []
+    for dirpath, _, filenames in os.walk(root):
+        if filename in filenames:
+            matches.append(os.path.join(dirpath, filename))
+    if not matches:
+        raise FileNotFoundError(
+            f"Required file '{filename}' not found under {root}\n\nTREE:\n{_tree_view(root)}"
+        )
+    # Prefer a path that contains "/zeroscratches/" when looking for erase_scratches.py
+    if filename == "erase_scratches.py":
+        preferred = [m for m in matches if f"{os.sep}zeroscratches{os.sep}" in m]
+        if len(preferred) == 1:
+            return preferred[0]
+        if len(preferred) > 1:
+            raise FileNotFoundError(
+                "Multiple erase_scratches.py candidates found:\n- "
+                + "\n- ".join(preferred)
+                + f"\n\nTREE:\n{_tree_view(root)}"
+            )
+    if len(matches) != 1:
+        raise FileNotFoundError(
+            f"Multiple '{filename}' files found under {root}:\n- "
+            + "\n- ".join(matches)
+            + f"\n\nTREE:\n{_tree_view(root)}"
+        )
+    return matches[0]
 
 # Global model cache
 _models_loaded = False
@@ -71,6 +131,16 @@ def _load_models():
         error_msg = f"Model directory not found: {MODEL_DIR}. Please ensure Colorizartion_&_Restoration directory exists in the project root."
         logger.error(error_msg)
         raise FileNotFoundError(error_msg)
+
+    # HARD BLOCK: no runtime downloads. We force offline + local cache inside MODEL_DIR.
+    # If weights are missing, the code will FAIL FAST with a clear error.
+    hf_cache_dir = os.path.join(MODEL_DIR, "weights", "huggingface")
+    os.makedirs(hf_cache_dir, exist_ok=True)
+    os.environ["HF_HOME"] = hf_cache_dir
+    os.environ["HF_HUB_CACHE"] = hf_cache_dir
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    os.environ["HF_DATASETS_OFFLINE"] = "1"
     
     try:
         _setup_paths()
@@ -85,9 +155,11 @@ def _load_models():
         # Load scratch removal model (EraseScratches)
         logger.info("Loading scratch removal model (EraseScratches)...")
         try:
-            erase_scratches_file = os.path.join(MODEL_DIR, 'zeroscratches', 'erase_scratches.py')
+            # Required local entrypoint
+            erase_scratches_file = os.path.join(MODEL_DIR, "zeroscratches", "erase_scratches.py")
             if not os.path.exists(erase_scratches_file):
-                raise FileNotFoundError(f"EraseScratches model not found at {erase_scratches_file}")
+                # Scan the real filesystem under MODEL_DIR to locate it
+                erase_scratches_file = _find_unique_file(MODEL_DIR, "erase_scratches.py")
             
             import importlib.util
             spec = importlib.util.spec_from_file_location("erase_scratches_local", erase_scratches_file)
@@ -102,9 +174,9 @@ def _load_models():
         # Load colorizer model
         logger.info("Loading colorization model...")
         try:
-            colorizer_file = os.path.join(MODEL_DIR, 'utils', 'colorizer.py')
+            colorizer_file = os.path.join(MODEL_DIR, "utils", "colorizer.py")
             if not os.path.exists(colorizer_file):
-                raise FileNotFoundError(f"Colorizer model not found at {colorizer_file}")
+                colorizer_file = _find_unique_file(MODEL_DIR, "colorizer.py")
             
             import importlib.util
             spec = importlib.util.spec_from_file_location("colorizer_local", colorizer_file)
@@ -130,12 +202,14 @@ def _load_models():
         # Load face enhancement model (CodeFormer)
         logger.info("Loading face enhancement model (CodeFormer)...")
         try:
-            restore_file = os.path.join(MODEL_DIR, 'utils', 'resotre.py')
+            restore_file = os.path.join(MODEL_DIR, "utils", "resotre.py")
             if not os.path.exists(restore_file):
-                raise FileNotFoundError(f"Restoration model not found at {restore_file}")
+                restore_file = _find_unique_file(MODEL_DIR, "resotre.py")
             
             # CRITICAL: Ensure codeformer path is FIRST in sys.path BEFORE any imports
-            codeformer_path = os.path.join(MODEL_DIR, 'codeformer')
+            codeformer_path = os.path.join(MODEL_DIR, "codeformer")
+            if not os.path.isdir(codeformer_path):
+                raise FileNotFoundError(f"CodeFormer folder not found at {codeformer_path}")
             if codeformer_path in sys.path:
                 sys.path.remove(codeformer_path)
             sys.path.insert(0, codeformer_path)
@@ -229,7 +303,7 @@ def _load_models():
         raise RuntimeError(f"Model loading failed: {e}") from e
 
 
-def colorize_and_restore(image: Image.Image) -> Image.Image:
+def _colorize_and_restore_image(image: Image.Image) -> Image.Image:
     """
     Single pipeline function: Colorize AND Restore image in one pass.
     
@@ -378,3 +452,52 @@ def colorize_and_restore(image: Image.Image) -> Image.Image:
         logger.error(traceback.format_exc())
         logger.error("=" * 60)
         raise RuntimeError(error_msg) from e
+
+
+def colorize_and_restore(image_path: str) -> str:
+    """
+    1. Scratch removal
+    2. Restoration
+    3. Colorization
+    Returns final image path
+    """
+    if not image_path or not os.path.isfile(image_path):
+        raise FileNotFoundError(f"Input image_path not found: {image_path}")
+
+    # Load models (fail fast if missing)
+    _load_models()
+
+    img = Image.open(image_path).convert("RGB")
+    try:
+        # STEP 1: scratches
+        scratched_array = _eraser.erase(img)
+        if scratched_array.dtype != np.uint8:
+            scratched_array = (scratched_array * 255).astype(np.uint8) if scratched_array.max() <= 1.0 else scratched_array.astype(np.uint8)
+        scratched = Image.fromarray(scratched_array, "RGB") if (len(scratched_array.shape) == 3 and scratched_array.shape[2] == 3) else Image.fromarray(scratched_array)
+
+        # STEP 2: restoration/enhancement
+        restored = scratched
+        try:
+            restored = _enhancer.enhance(scratched, upscale=1)
+        except Exception as e:
+            raise RuntimeError(f"Restoration failed: {e}") from e
+
+        # STEP 3: colorization
+        img_bgr = cv2.cvtColor(np.array(restored.convert("RGB")), cv2.COLOR_RGB2BGR)
+        if _colorizer is None:
+            raise RuntimeError("Colorizer model not loaded")
+        colorized_bgr = _colorizer(img_bgr)
+        if colorized_bgr is None or not isinstance(colorized_bgr, np.ndarray):
+            raise RuntimeError("Colorizer returned invalid output")
+        out_img = Image.fromarray(cv2.cvtColor(colorized_bgr, cv2.COLOR_BGR2RGB)).convert("RGB")
+
+        out_dir = os.path.join(str(getattr(settings, "MEDIA_ROOT", "/app/media")), "tmp_colorize_restore")
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, f"colorize_restore_{uuid4().hex}.png")
+        out_img.save(out_path, format="PNG", optimize=True)
+        return out_path
+    finally:
+        try:
+            img.close()
+        except Exception:
+            pass

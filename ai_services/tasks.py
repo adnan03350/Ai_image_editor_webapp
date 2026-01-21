@@ -31,8 +31,8 @@ def process_image(self, image_id):
         processed_image.status = 'processing'
         processed_image.save()
         
-        # Open original image
-        original_img = Image.open(processed_image.original_image)
+        # NOTE: Some pipelines operate on file paths (strict local-model mode)
+        original_img = None
         
         # Select service based on process type
         service_map = {
@@ -70,7 +70,15 @@ def process_image(self, image_id):
                 params['mask'] = processed_image._mask_file  # Use 'mask' key for consistency
                 params['mask_file'] = processed_image._mask_file  # Also set mask_file for backward compatibility
             
-            result_img = service.process(original_img, **params)
+            if processed_image.process_type == "colorize_restore":
+                # One combined pipeline; uses local models only; returns final path
+                from .colorize_and_restore import colorize_and_restore
+                out_path = colorize_and_restore(processed_image.original_image.path)
+                original_img = Image.open(out_path)
+                result_img = original_img
+            else:
+                original_img = Image.open(processed_image.original_image)
+                result_img = service.process(original_img, **params)
             
             # Save processed image
             buffer = BytesIO()
@@ -129,6 +137,11 @@ def process_image(self, image_id):
             raise
         
         finally:
+            try:
+                if original_img is not None:
+                    original_img.close()
+            except Exception:
+                pass
             # Cleanup service to free memory
             del service
             
