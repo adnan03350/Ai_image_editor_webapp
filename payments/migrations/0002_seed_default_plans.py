@@ -79,9 +79,28 @@ def seed_default_plans(apps, schema_editor):
     ]
 
     for data in defaults:
-        if SubscriptionPlan.objects.filter(name=data["name"]).exists():
+        plan = SubscriptionPlan.objects.filter(name=data["name"]).first()
+        if not plan:
+            SubscriptionPlan.objects.create(**data)
             continue
-        SubscriptionPlan.objects.create(**data)
+
+        # Do not overwrite Stripe IDs/prices if the admin configured them already.
+        update_fields = []
+        if not getattr(plan, "is_active", True):
+            plan.is_active = True
+            update_fields.append("is_active")
+        if getattr(plan, "is_popular", False) != data.get("is_popular", False):
+            plan.is_popular = data.get("is_popular", False)
+            update_fields.append("is_popular")
+        if not getattr(plan, "description", "") and data.get("description"):
+            plan.description = data["description"]
+            update_fields.append("description")
+        if not getattr(plan, "features", None) and data.get("features"):
+            plan.features = data["features"]
+            update_fields.append("features")
+
+        if update_fields:
+            plan.save(update_fields=update_fields)
 
 
 def noop_reverse(apps, schema_editor):
