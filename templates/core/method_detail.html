@@ -894,6 +894,7 @@ function drawBbox() {
                 document.getElementById('loading-overlay').classList.add('hidden');
                 processBtn.disabled = false;
                 
+                const errorMsg = (data && (data.error || data.detail || data.message)) || 'Processing failed';
                 alert('Processing failed: ' + errorMsg);
             }
         } catch (error) {
