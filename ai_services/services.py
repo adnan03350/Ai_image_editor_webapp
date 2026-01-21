@@ -418,6 +418,15 @@ class BackgroundRemovalService(BaseAIService):
             import os
             import rembg
             self.remove_func = rembg.remove
+
+            # Persist rembg model downloads across container rebuilds (volume-mounted /app/ai_models).
+            # rembg uses U2NET_HOME (default: ~/.u2net). We redirect it to our models volume.
+            try:
+                u2net_home = str(settings.AI_MODELS_DIR / "rembg_u2net")
+                os.makedirs(u2net_home, exist_ok=True)
+                os.environ.setdefault("U2NET_HOME", u2net_home)
+            except Exception:
+                pass
             
             # Prefer faster model on CPU; override via env if you want.
             # Examples: u2net (slower/better), u2netp (faster), isnet-general-use (often good)

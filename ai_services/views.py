@@ -310,10 +310,18 @@ def sharpen(request):
 
 @api_view(['POST'])
 @permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
+@renderer_classes([JSONRenderer])  # Always return JSON (frontend relies on JSON)
 @parser_classes([MultiPartParser, FormParser])
 def remove_background(request):
     """Remove background from image."""
-    return _upload_and_process_internal(request, process_type_override='remove_background')
+    try:
+        return _upload_and_process_internal(request, process_type_override='remove_background')
+    except Exception as e:
+        logger.exception("remove_background failed")
+        return Response(
+            {"error": "remove_background_failed", "detail": str(e)},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
 
 @api_view(['POST'])
