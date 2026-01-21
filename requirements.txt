@@ -35,11 +35,17 @@ whitenoise>=6.5.0
 python-magic>=0.4.27
 python-magic-bin>=0.4.14;platform_system=="Windows"
 requests>=2.31.0
-fastai>=2.7.0
 imageio-ffmpeg>=0.4.8
 huggingface-hub>=0.16.0
 zeroscratches>=0.1.0
 lpips>=0.1.4
+
+# DeOldify runtime deps (uses bundled DeOldify/fastai, not pip fastai)
+matplotlib>=3.7.0
+pandas>=2.0.0
+scipy>=1.10.0
+PyYAML>=6.0.0
+fastprogress>=1.0.3
 
 # Payment Processing
 stripe>=7.0.0

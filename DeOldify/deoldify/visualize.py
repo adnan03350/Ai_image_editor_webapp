@@ -1,18 +1,32 @@
 from fastai.core import *
 from fastai.vision import *
-from matplotlib.axes import Axes
+try:
+    from matplotlib.axes import Axes
+except Exception:  # pragma: no cover
+    Axes = object
 from .filters import IFilter, MasterFilter, ColorizerFilter
 from .generators import gen_inference_deep, gen_inference_wide
 from PIL import Image
-import ffmpeg
-import yt_dlp as youtube_dl
+try:
+    import ffmpeg  # type: ignore
+except Exception:  # pragma: no cover
+    ffmpeg = None
+try:
+    import yt_dlp as youtube_dl  # type: ignore
+except Exception:  # pragma: no cover
+    youtube_dl = None
 import gc
 import requests
 from io import BytesIO
 import base64
-from IPython import display as ipythondisplay
-from IPython.display import HTML
-from IPython.display import Image as ipythonimage
+try:
+    from IPython import display as ipythondisplay  # type: ignore
+    from IPython.display import HTML  # type: ignore
+    from IPython.display import Image as ipythonimage  # type: ignore
+except Exception:  # pragma: no cover
+    ipythondisplay = None
+    HTML = None
+    ipythonimage = None
 import cv2
 import logging
 
@@ -469,10 +483,14 @@ def get_artistic_image_colorizer(
 
 
 def show_image_in_notebook(image_path: Path):
+    if ipythondisplay is None or ipythonimage is None:
+        raise RuntimeError("IPython is not installed (notebook display unavailable).")
     ipythondisplay.display(ipythonimage(str(image_path)))
 
 
 def show_video_in_notebook(video_path: Path):
+    if ipythondisplay is None or HTML is None:
+        raise RuntimeError("IPython is not installed (notebook display unavailable).")
     video = io.open(video_path, 'r+b').read()
     encoded = base64.b64encode(video)
     ipythondisplay.display(
