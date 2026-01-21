@@ -449,12 +449,6 @@ const processBtn = document.getElementById('process-btn');
 const allProcessBtns = document.querySelectorAll('.process-btn');
 
 processBtn.addEventListener('click', async () => {
-    const isAuthenticated = {{ user.is_authenticated|yesno:"true,false" }};
-    if (!isAuthenticated) {
-        window.location.href = "{% url 'users:login' %}?next={{ request.get_full_path|urlencode }}";
-        return;
-    }
-
     if (!selectedFile || !selectedProcessType) {
         alert('Please select an image and processing option');
         return;
