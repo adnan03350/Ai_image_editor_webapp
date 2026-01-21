@@ -98,7 +98,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
-                'payments.context_processors.subscription_context',
+                # Payments UI is disabled for now (app is fully free)
+                # 'payments.context_processors.subscription_context',
             ],
         },
     },

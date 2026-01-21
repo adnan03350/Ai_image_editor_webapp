@@ -44,18 +44,7 @@ class ProcessedImageViewSet(viewsets.ModelViewSet):
 
 def dashboard(request):
     """Method selection page - accessible to all users."""
-    # Get user subscription if authenticated
-    user_subscription = None
-    is_subscribed = False
-    if request.user.is_authenticated:
-        try:
-            user_subscription = request.user.subscription
-            if user_subscription and user_subscription.plan:
-                is_subscribed = user_subscription.is_active()
-        except:
-            pass
-    
-    # Get allowed methods for the user
+    # Free mode: all methods are available. Login is only required when uploading/processing.
     all_methods = [
         'super_resolution',
         'colorize',
@@ -69,13 +58,11 @@ def dashboard(request):
     ]
     
     method_permissions = {
-        method: can_use_method(request.user, method) for method in all_methods
+        method: True for method in all_methods
     }
     
     import json
     return render(request, 'core/methods.html', {
-        'user_subscription': user_subscription,
-        'is_subscribed': is_subscribed,
         'user': request.user,  # Ensure user is in context
         'method_permissions': method_permissions,  # Permission map for each method
         'method_permissions_json': json.dumps(method_permissions),  # JSON for JavaScript
@@ -85,19 +72,7 @@ def dashboard(request):
 @ensure_csrf_cookie
 def method_detail(request, method_type):
     """Method detail page showing method information and upload functionality."""
-    # Check if user can use this method
-    if not can_use_method(request.user, method_type):
-        from django.contrib import messages
-        messages.warning(request, "This feature is not available in your current plan. Please subscribe or upgrade to unlock this image processing method.")
-        return redirect('payments:pricing')
-    
-    # Get user subscription if authenticated
-    user_subscription = None
-    if request.user.is_authenticated:
-        try:
-            user_subscription = request.user.subscription
-        except:
-            pass
+    # Free mode: method pages are public. Upload/processing requires login (enforced in API).
     # Define method information
     methods = {
         'super_resolution': {
@@ -172,15 +147,15 @@ def method_detail(request, method_type):
     context = {
         'method_type': method_type,
         'method_info': method_info,
-        'user_subscription': user_subscription,
     }
     return render(request, 'core/method_detail.html', context)
 
 
+@login_required
 def result_view(request, image_id):
     """Result page showing processed image with method name."""
     try:
-        processed_image = ProcessedImage.objects.get(id=image_id)
+        processed_image = ProcessedImage.objects.get(id=image_id, user=request.user)
         
         method_type = request.GET.get('method', processed_image.process_type)
         
@@ -208,12 +183,10 @@ def result_view(request, image_id):
 
 def history(request):
     """History view - shows user's images if logged in."""
-    if request.user.is_authenticated:
-        images = ProcessedImage.objects.filter(user=request.user).order_by('-created_at')
-    else:
-        # For anonymous users, get images from session (if stored)
-        images = ProcessedImage.objects.none()
-    
+    if not request.user.is_authenticated:
+        return redirect('users:login')
+
+    images = ProcessedImage.objects.filter(user=request.user).order_by('-created_at')
     paginator = Paginator(images, 12)
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)

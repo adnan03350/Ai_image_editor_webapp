@@ -19,14 +19,24 @@ from core.serializers import ImageUploadSerializer, ProcessedImageSerializer
 from core.permissions import can_use_method
 from .tasks import process_image
 from .utils import process_image_sync, check_celery_available
-from payments.utils import increment_usage
-from payments.models import Subscription
 
 logger = logging.getLogger(__name__)
 
 
 def _upload_and_process_internal(request, process_type_override=None, parameters_override=None):
     """Upload image and start processing. Internal helper function - not a view."""
+    # Free mode: require login only when uploading/processing
+    if not request.user or not request.user.is_authenticated:
+        return Response(
+            {
+                "error": "authentication_required",
+                "message": "Please login or register to upload and process images.",
+                "login_url": "/auth/login/",
+                "register_url": "/auth/register/",
+            },
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+
     # If process_type is provided, create a new data structure
     if process_type_override:
         # Create a dictionary with all request.data fields plus process_type
@@ -79,70 +89,7 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
             elif hasattr(serializer, 'validated_data') and 'process_type' in serializer.validated_data:
                 process_type = serializer.validated_data['process_type']
         
-        # Check if user can use this method (permission check)
-        if process_type and not can_use_method(request.user, process_type):
-            return Response(
-                {
-                    'error': 'Method not available',
-                    'message': 'This feature is not available in your current plan. Please subscribe or upgrade to unlock this image processing method.',
-                    'upgrade_url': '/payments/pricing/'
-                },
-                status=status.HTTP_403_FORBIDDEN
-            )
-        
-        # Check subscription limits for authenticated users
-        if request.user.is_authenticated:
-            try:
-                subscription = request.user.subscription
-                subscription.reset_monthly_usage()
-                
-                # Check if subscription is active (including paid subscriptions)
-                is_subscription_active = subscription.status in ['active', 'trialing']
-                
-                if is_subscription_active and subscription.plan:
-                    # Paid plan - check limits
-                    if subscription.plan.max_images_per_month == 0:
-                        # Unlimited - always allow
-                        pass
-                    elif subscription.images_processed_this_month >= subscription.plan.max_images_per_month:
-                        return Response(
-                            {
-                                'error': 'Monthly limit reached',
-                                'message': f'You have reached your monthly limit ({subscription.plan.max_images_per_month} images). Please upgrade or wait until next month.',
-                                'upgrade_url': '/payments/pricing/'
-                            },
-                            status=status.HTTP_403_FORBIDDEN
-                        )
-                else:
-                    # Free tier or inactive subscription - limit to 5 images
-                    if subscription.images_processed_this_month >= 5:
-                        return Response(
-                            {
-                                'error': 'Monthly limit reached',
-                                'message': 'You have reached your free tier limit (5 images/month). Please upgrade for unlimited processing.',
-                                'upgrade_url': '/payments/pricing/'
-                            },
-                            status=status.HTTP_403_FORBIDDEN
-                        )
-                    
-            except Subscription.DoesNotExist:
-                # Free tier - check if they've used 5 images
-                # Create a free subscription for tracking
-                subscription = Subscription.objects.create(
-                    user=request.user,
-                    status='active'  # Free tier is "active" for tracking
-                )
-                subscription.reset_monthly_usage()
-                
-                if subscription.images_processed_this_month >= 5:
-                    return Response(
-                        {
-                            'error': 'Monthly limit reached',
-                            'message': 'You have reached your free tier limit (5 images/month). Please upgrade for unlimited processing.',
-                            'upgrade_url': '/payments/pricing/'
-                        },
-                        status=status.HTTP_403_FORBIDDEN
-                    )
+        # Free mode: all methods are available (no plan/limits)
         
         # Prepare parameters
         params = serializer.validated_data.get('parameters', {})
@@ -164,8 +111,8 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
                     logger.warning(f"Failed to parse bbox: {e}")
             # Mask file will be passed separately to service during processing (stored in _mask_file)
         
-        # Create ProcessedImage instance (user is optional)
-        user = request.user if request.user.is_authenticated else None
+        # Create ProcessedImage instance (user is required in free mode)
+        user = request.user
         processed_image = ProcessedImage.objects.create(
             user=user,
             original_image=uploaded_file,
@@ -188,21 +135,7 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
             # Store as attribute (won't be saved to DB, but accessible during processing)
             processed_image._mask_file = mask_file
         
-        # Store image ID in session for anonymous users
-        if not request.user.is_authenticated:
-            session_images = request.session.get('processed_images')
-            if not isinstance(session_images, list):
-                session_images = []
-            # Store as plain int (JSON-serializable) and avoid duplicates
-            if processed_image.id not in session_images:
-                session_images.append(processed_image.id)
-            request.session['processed_images'] = session_images
-            request.session.modified = True
-            request.session.save()
-        
-        # Increment usage counter (before processing starts)
-        if request.user.is_authenticated:
-            increment_usage(request.user)
+        # No subscription/usage tracking in free mode
         
         # Try to use Celery if available, otherwise process synchronously
         # Object removal with mask must be processed synchronously to handle mask file
@@ -243,9 +176,7 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
         status_url = request.build_absolute_uri(
             reverse('ai_services:get_process_status', kwargs={'image_id': processed_image.id})
         )
-        # For anonymous users (and to be robust on mobile/HTTP), include token in status URL
-        if processed_image.access_token:
-            status_url = f"{status_url}?token={processed_image.access_token}"
+        # Auth-only status URLs (no token)
         payload.update(
             {
                 'status_url': status_url,
@@ -265,7 +196,7 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer])  # Always return JSON (frontend polling relies on JSON)
 @parser_classes([MultiPartParser, FormParser])
 def upload_and_process(request):
@@ -274,42 +205,19 @@ def upload_and_process(request):
 
 
 @api_view(['GET'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer])  # Always return JSON (frontend polling relies on JSON)
 def get_process_status(request, image_id):
     """Get processing status of an image."""
     try:
         processed_image = ProcessedImage.objects.get(pk=image_id)
 
-        # Token-based access (fixes production session/cookie issues)
-        token = None
-        try:
-            token = request.query_params.get('token')
-        except Exception:
-            token = request.GET.get('token')
-        if not token:
-            token = request.headers.get('X-Image-Token')
-        
-        # Check if user has access (authenticated users see their own, anonymous users see session images)
-        if token and processed_image.access_token and token == processed_image.access_token:
-            # Allowed via token
-            pass
-        elif request.user.is_authenticated:
-            if processed_image.user != request.user:
-                return Response(
-                    {'error': 'Image not found', 'code': 'not_found'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-        else:
-            # Anonymous users can only access images in their session
-            session_images = request.session.get('processed_images', [])
-            # Be robust: depending on session serializer/migrations, ids could be stored as str
-            session_image_ids = {str(x) for x in session_images} if isinstance(session_images, list) else set()
-            if str(processed_image.id) not in session_image_ids:
-                return Response(
-                    {'error': 'Image not found', 'code': 'not_found'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
+        # Auth-only access in free mode
+        if processed_image.user != request.user:
+            return Response(
+                {'error': 'Image not found', 'code': 'not_found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
         
         serializer = ProcessedImageSerializer(
             processed_image,
@@ -320,8 +228,6 @@ def get_process_status(request, image_id):
         status_url = request.build_absolute_uri(
             reverse('ai_services:get_process_status', kwargs={'image_id': processed_image.id})
         )
-        if processed_image.access_token:
-            status_url = f"{status_url}?token={processed_image.access_token}"
         payload['status_url'] = status_url
         payload['result_url'] = request.build_absolute_uri(
             reverse('core:result', kwargs={'image_id': processed_image.id})
@@ -341,7 +247,7 @@ def get_process_status(request, image_id):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def enhance_image(request):
     """Enhance image (alias for upload_and_process with enhance type)."""
@@ -349,7 +255,7 @@ def enhance_image(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def super_resolution(request):
     """Super resolution processing."""
@@ -357,7 +263,7 @@ def super_resolution(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def colorize(request):
     """Colorize black and white image."""
@@ -365,7 +271,7 @@ def colorize(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def denoise(request):
     """Denoise image."""
@@ -373,7 +279,7 @@ def denoise(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def sharpen(request):
     """Sharpen image."""
@@ -381,7 +287,7 @@ def sharpen(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def remove_background(request):
     """Remove background from image."""
@@ -389,7 +295,7 @@ def remove_background(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def enhance_face(request):
     """Enhance faces in image."""
@@ -400,29 +306,18 @@ def enhance_face(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def colorize_restore(request):
     """
     Colorize and restore old black-and-white photo in one step.
-    Available ONLY for Pro and Enterprise plans.
+    Free mode: available to all logged-in users.
     """
-    # Check plan access
-    if not can_use_method(request.user, 'colorize_restore'):
-        return Response(
-            {
-                'error': 'Plan upgrade required',
-                'message': 'Colorize & Restore is available only for Pro and Enterprise plans. Please upgrade to access this feature.',
-                'upgrade_url': '/payments/pricing/'
-            },
-            status=status.HTTP_403_FORBIDDEN
-        )
-    
     return _upload_and_process_internal(request, process_type_override='colorize_restore')
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def compress(request):
     """Compress image."""
@@ -435,7 +330,7 @@ def compress(request):
 
 
 @api_view(['POST'])
-@permission_classes([])  # Allow anonymous access
+@permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def convert_format(request):
     """Convert image format."""

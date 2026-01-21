@@ -449,6 +449,12 @@ const processBtn = document.getElementById('process-btn');
 const allProcessBtns = document.querySelectorAll('.process-btn');
 
 processBtn.addEventListener('click', async () => {
+    const isAuthenticated = {{ user.is_authenticated|yesno:"true,false" }};
+    if (!isAuthenticated) {
+        window.location.href = "{% url 'users:login' %}?next={{ request.get_full_path|urlencode }}";
+        return;
+    }
+
     if (!selectedFile || !selectedProcessType) {
         alert('Please select an image and processing option');
         return;
@@ -498,9 +504,9 @@ processBtn.addEventListener('click', async () => {
         const data = await response.json();
         console.log('[AI] Upload response:', data);
         
-        // Check if it's a monthly limit error (403 status or error message)
-        if (!response.ok && (response.status === 403 || data.error === 'Monthly limit reached' || data.message?.includes('monthly limit') || data.message?.includes('limit reached'))) {
-            window.location.href = data.upgrade_url || '/payments/pricing/';
+        // If not authenticated, redirect to login
+        if (!response.ok && (response.status === 401 || data.error === 'authentication_required')) {
+            window.location.href = data.login_url || "{% url 'users:login' %}?next={{ request.get_full_path|urlencode }}";
             return;
         }
         
@@ -524,12 +530,6 @@ processBtn.addEventListener('click', async () => {
         console.error('Error:', error);
         hideLoadingAnimation();
         disableButtons(false);
-        
-        // Check if error is about monthly limit
-        if (error.message && (error.message.includes('Monthly limit') || error.message.includes('monthly limit') || error.message.includes('limit reached'))) {
-            window.location.href = '/payments/pricing/';
-            return;
-        }
         
         alert('Failed to process image. Please try again.');
     }
@@ -663,13 +663,7 @@ function pollStatus(imageId, statusUrl, token) {
                 disableButtons(false);
                 document.getElementById('processing-status').classList.add('hidden');
                 
-                // Check if error is about monthly limit and redirect
                 const errorMsg = data.error_message || '';
-                if (errorMsg.includes('Monthly limit') || errorMsg.includes('monthly limit') || errorMsg.includes('limit reached')) {
-                    window.location.href = '/payments/pricing/';
-                    return;
-                }
-                
                 alert('Processing failed: ' + errorMsg);
             }
         } catch (error) {

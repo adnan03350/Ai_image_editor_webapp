@@ -119,13 +119,7 @@ function pollStatus() {
             } else if (data.status === 'failed') {
                 clearInterval(interval);
                 
-                // Check if error is about monthly limit and redirect
                 const errorMsg = data.error_message || '';
-                if (errorMsg.includes('Monthly limit') || errorMsg.includes('monthly limit') || errorMsg.includes('limit reached')) {
-                    window.location.href = '/payments/pricing/';
-                    return;
-                }
-                
                 alert('Processing failed: ' + errorMsg);
             }
         } catch (error) {
