@@ -6,29 +6,29 @@
 {% block title %}Select Method - Colorify.pro{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-12">
+<div class="max-w-7xl mx-auto px-4 py-8 sm:py-12">
     {# Pricing/subscription UI removed: app is fully free #}
     
     <!-- Hero Section -->
-    <div class="text-center mb-16 hero-gradient rounded-3xl p-12 backdrop-blur-xl">
-        <h1 class="text-6xl font-extrabold mb-6 text-gradient font-['Poppins'] tracking-tight">
+    <div class="text-center mb-10 sm:mb-16 hero-gradient rounded-3xl p-6 sm:p-10 lg:p-12 backdrop-blur-xl">
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold mb-4 sm:mb-6 text-gradient font-['Poppins'] tracking-tight leading-tight break-words">
             AI-Powered Image Editor
         </h1>
-        <p class="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto mb-8 leading-relaxed">
+        <p class="text-base sm:text-lg lg:text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto mb-6 sm:mb-8 leading-relaxed px-1 sm:px-0">
             Choose a processing method to transform your images with cutting-edge AI technology.
         </p>
     </div>
     
     <!-- Method Selection Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12" id="methods-grid">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8 mb-10 sm:mb-12" id="methods-grid">
         <!-- Super Resolution -->
         {% with method='super_resolution' %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-search-plus text-white text-3xl"></i>
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-5 sm:p-6 lg:p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative overflow-hidden min-w-0" data-method="{{ method }}">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center mb-5 sm:mb-6 shadow-lg group-hover:scale-110 transition-transform">
+                <i class="fas fa-search-plus text-white text-2xl sm:text-3xl"></i>
             </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Super Resolution</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance image resolution up to 4x using Real-ESRGAN AI model. Perfect for upscaling photos while preserving detail.</p>
+            <h3 class="font-bold text-xl sm:text-2xl mb-3 text-gray-800 dark:text-gray-200">Super Resolution</h3>
+            <p class="text-sm sm:text-base text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance image resolution up to 4x using Real-ESRGAN AI model. Perfect for upscaling photos while preserving detail.</p>
             <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
                 <span>Learn more</span>
                 <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
