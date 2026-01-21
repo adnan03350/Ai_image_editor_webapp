@@ -150,7 +150,9 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
         # Try to use Celery if available, otherwise process synchronously
         # Object removal with mask must be processed synchronously to handle mask file
         try:
-            if check_celery_available() and process_type != 'remove_object':
+            # Background removal is CPU-heavy and can appear "stuck" in Celery on small VPSes
+            # (model load per worker / worker recycling). Run it synchronously for reliability/speed.
+            if check_celery_available() and process_type not in ('remove_object', 'remove_background'):
                 # Use Celery for async processing (except object removal which needs mask file)
                 task = process_image.delay(processed_image.id)
                 processed_image.task_id = task.id
