@@ -206,3 +206,53 @@ def theme_toggle(request):
     theme = request.data.get('theme', 'light')
     request.session['theme'] = theme
     return Response({'theme': theme})
+
+
+def privacy_policy(request):
+    """Privacy Policy page."""
+    return render(request, 'core/privacy_policy.html')
+
+
+def terms_and_conditions(request):
+    """Terms and Conditions page."""
+    return render(request, 'core/terms_and_conditions.html')
+
+
+def about_us(request):
+    """About Us page."""
+    return render(request, 'core/about_us.html')
+
+
+def contact_us(request):
+    """Contact Us page with contact form."""
+    if request.method == 'POST':
+        # Basic form validation
+        name = request.POST.get('name', '').strip()
+        email = request.POST.get('email', '').strip()
+        message = request.POST.get('message', '').strip()
+        
+        errors = []
+        if not name:
+            errors.append('Name is required.')
+        if not email:
+            errors.append('Email is required.')
+        elif '@' not in email:
+            errors.append('Please enter a valid email address.')
+        if not message:
+            errors.append('Message is required.')
+        elif len(message) < 10:
+            errors.append('Message must be at least 10 characters long.')
+        
+        if errors:
+            return render(request, 'core/contact_us.html', {
+                'errors': errors,
+                'form_data': {'name': name, 'email': email, 'message': message}
+            })
+        
+        # TODO: Implement actual email sending or database storage
+        # For now, just show success message
+        from django.contrib import messages
+        messages.success(request, 'Thank you for contacting us! We will get back to you soon.')
+        return redirect('core:contact_us')
+    
+    return render(request, 'core/contact_us.html')
