@@ -188,6 +188,9 @@ CORS_ALLOW_CREDENTIALS = True
 # a host-only CSRF cookie can cause "CSRF cookie not set" if the browser switches
 # between hosts. We support overriding via env, and default to Colorify's domain.
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+# Use a custom CSRF cookie name to avoid collisions with old deployments that
+# may have set multiple `csrftoken` cookies with different domain attributes.
+CSRF_COOKIE_NAME = env('CSRF_COOKIE_NAME', default='csrf_colorify')
 
 # Stripe Configuration
 STRIPE_PUBLISHABLE_KEY = env('STRIPE_PUBLISHABLE_KEY', default='')

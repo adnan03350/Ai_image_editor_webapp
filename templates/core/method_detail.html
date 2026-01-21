@@ -276,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Get CSRF token (getCookie function is defined in base.html)
     let csrfToken = '';
     if (typeof getCookie !== 'undefined') {
-        csrfToken = getCookie('csrftoken') || '';
+        csrfToken = getCookie('csrf_colorify') || '';
     } else {
         // Fallback if getCookie is not available
         function getCookie(name) {
@@ -293,7 +293,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             return cookieValue;
         }
-        csrfToken = getCookie('csrftoken') || '';
+        csrfToken = getCookie('csrf_colorify') || '';
     }
 
     // Image upload functionality - only for logged-in users
