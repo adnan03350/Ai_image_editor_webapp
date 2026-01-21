@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Privacy Policy - Colorify.pro{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div class="text-center mb-8 sm:mb-12">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Privacy Policy</h1>
+        <p class="text-gray-600 dark:text-gray-400 text-sm sm:text-base">Last updated: {{ "now"|date:"F d, Y" }}</p>
+    </div>
+    <article class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-6 sm:space-y-8">
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">1. Introduction</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Welcome to Colorify.pro. We are committed to protecting your privacy and ensuring transparency about how we collect, use, and safeguard your personal information when you use our AI-powered image processing services.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">2. Information We Collect</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-3">We collect account information (username, email), image data (uploaded and processed images), and technical information (IP address, browser type, usage analytics).</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">3. How We Use Your Information</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">We use your information to deliver services, manage your account, improve our platform, communicate with you, and ensure security.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">4. Data Storage and Retention</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Your images are stored securely on our servers. We retain your data for as long as your account is active. You may request deletion at any time.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">5. Your Rights (GDPR Compliance)</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">You have the right to access, rectify, erase, port, object to, and restrict processing of your data. Contact us to exercise these rights.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">6. Contact Us</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Questions? Contact us through our <a href="{% url 'core:contact_us' %}" class="text-indigo-600 dark:text-indigo-400 hover:underline">contact page</a>.</p>
+        </section>
+    </article>
+</div>
+{% endblock %}

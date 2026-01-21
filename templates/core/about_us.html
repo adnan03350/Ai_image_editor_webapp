@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}About Us - Colorify.pro{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div class="text-center mb-8 sm:mb-12">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">About Colorify.pro</h1>
+        <p class="text-lg sm:text-xl text-gray-600 dark:text-gray-400">Transforming images with cutting-edge AI technology</p>
+    </div>
+    <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 mb-8">
+        <div class="text-center">
+            <div class="w-24 h-24 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-xl">
+                <i class="fas fa-magic text-white text-4xl"></i>
+            </div>
+            <p class="text-lg sm:text-xl text-gray-700 dark:text-gray-300 leading-relaxed">Colorify.pro is a professional AI-powered image processing platform that brings your photos to life. Whether you're restoring vintage family photos, enhancing modern images, or preparing graphics for professional use, we provide state-of-the-art tools powered by advanced machine learning models.</p>
+        </div>
+    </section>
+    <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 mb-8">
+        <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-6"><i class="fas fa-bullseye text-indigo-500 mr-3"></i>Our Mission</h2>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed">We believe everyone should have access to professional-grade image processing tools. Our mission is to democratize AI-powered image enhancement, making advanced technologies accessible to photographers, designers, historians, and anyone who wants to improve their images.</p>
+    </section>
+    <section class="text-center">
+        <div class="glass-card rounded-2xl sm:rounded-3xl p-8 sm:p-12">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4">Ready to Transform Your Images?</h2>
+            <a href="{% url 'core:dashboard' %}" class="inline-block px-6 sm:px-8 py-3 sm:py-4 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold text-base sm:text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+                <i class="fas fa-rocket mr-2"></i>Get Started
+            </a>
+        </div>
+    </section>
+</div>
+{% endblock %}

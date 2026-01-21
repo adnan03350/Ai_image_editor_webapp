@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Terms and Conditions - Colorify.pro{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div class="text-center mb-8 sm:mb-12">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Terms and Conditions</h1>
+        <p class="text-gray-600 dark:text-gray-400 text-sm sm:text-base">Last updated: {{ "now"|date:"F d, Y" }}</p>
+    </div>
+    <article class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-6 sm:space-y-8">
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">1. Acceptance of Terms</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">By using Colorify.pro, you agree to these Terms. If you do not agree, please do not use our Service.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">2. Description of Service</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Colorify.pro provides AI-powered image processing including colorization, super resolution, background removal, face enhancement, and more.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">3. Acceptable Use</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">You agree not to upload illegal, harmful, or offensive content, infringe on intellectual property rights, or use the Service for illegal purposes.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">4. Intellectual Property</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">You retain ownership of your images. Processed images belong to you. Our Service, including AI models and software, is owned by Colorify.pro.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">5. Limitation of Liability</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">The Service is provided "AS IS". We are not liable for indirect, incidental, or consequential damages.</p>
+        </section>
+        <section>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">6. Contact</h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Questions? Contact us through our <a href="{% url 'core:contact_us' %}" class="text-indigo-600 dark:text-indigo-400 hover:underline">contact page</a>.</p>
+        </section>
+    </article>
+</div>
+{% endblock %}
