@@ -14,6 +14,7 @@ from django.utils import timezone
 from .models import SubscriptionPlan, Subscription, Payment
 from users.models import User
 import json
+from .defaults import ensure_default_plans
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,10 @@ else:
 def pricing(request):
     """Display pricing plans."""
     plans = SubscriptionPlan.objects.filter(is_active=True).order_by('price')
+    if not plans.exists():
+        # Fresh deploy safety: ensure the pricing page never renders empty.
+        ensure_default_plans()
+        plans = SubscriptionPlan.objects.filter(is_active=True).order_by('price')
     
     # Get user subscription with proper error handling
     user_subscription = None

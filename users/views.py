@@ -29,6 +29,18 @@ def _ensure_google_oauth_ready(request):
 
         site = get_current_site(request)
 
+        # Keep the Sites framework in sync with the actual host being used.
+        # Misconfigured Site domain is a common cause of OAuth issues in production.
+        try:
+            host = (request.get_host() or '').split(':')[0]
+            if site and host and site.domain != host:
+                site.domain = host
+                site.name = host
+                site.save(update_fields=['domain', 'name'])
+        except Exception:
+            # Never block the OAuth flow on Sites updates.
+            pass
+
         # Find any Google SocialApp (common misconfig: app exists but isn't linked to current Site)
         app = SocialApp.objects.filter(provider='google').first()
 

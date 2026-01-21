@@ -374,25 +374,6 @@
             }
         }
         
-        // Theme toggle
-        const themeToggle = document.getElementById('theme-toggle');
-        const html = document.documentElement;
-        
-        if (themeToggle) {
-            themeToggle.addEventListener('click', () => {
-                html.classList.toggle('dark');
-                const isDark = html.classList.contains('dark');
-                fetch('/api/theme/', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': csrftoken
-                    },
-                    body: JSON.stringify({ theme: isDark ? 'dark' : 'light' })
-                }).catch(err => console.error('Theme toggle error:', err));
-            });
-        }
-        
         // CSRF token helper
         function getCookie(name) {
             let cookieValue = null;
@@ -409,6 +390,25 @@
             return cookieValue;
         }
         const csrftoken = getCookie('csrftoken');
+
+        // Theme toggle
+        const themeToggle = document.getElementById('theme-toggle');
+        const html = document.documentElement;
+        
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                html.classList.toggle('dark');
+                const isDark = html.classList.contains('dark');
+                fetch('/api/theme/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrftoken || ''
+                    },
+                    body: JSON.stringify({ theme: isDark ? 'dark' : 'light' })
+                }).catch(err => console.error('Theme toggle error:', err));
+            });
+        }
         
         // Initialize particles
         createParticles();

@@ -19,7 +19,15 @@ environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 SECRET_KEY = env('SECRET_KEY', default='django-insecure-change-this-in-production')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env('DEBUG', default=True)  # Default to True for development
+DEBUG = env.bool('DEBUG', default=False)  # Default to False for safer production defaults
+
+# If you're behind a reverse proxy (nginx) that terminates SSL, this allows Django to
+# correctly detect HTTPS from the X-Forwarded-Proto header.
+# NOTE: Only safe when the Django app is not directly exposed to the internet.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Used for cookie/security settings below (does not affect request.is_secure()).
+USE_HTTPS = env.bool('USE_HTTPS', default=False)
 
 # ALLOWED_HOSTS - handle both list and string formats
 _allowed_hosts = env('ALLOWED_HOSTS', default='')
@@ -174,6 +182,12 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 CORS_ALLOW_CREDENTIALS = True
 
+# CSRF settings
+# In production behind a reverse proxy (nginx) and with both apex + www domains,
+# a host-only CSRF cookie can cause "CSRF cookie not set" if the browser switches
+# between hosts. We support overriding via env, and default to Colorify's domain.
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
 # Stripe Configuration
 STRIPE_PUBLISHABLE_KEY = env('STRIPE_PUBLISHABLE_KEY', default='')
 STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
@@ -261,6 +275,7 @@ ACCOUNT_EMAIL_VERIFICATION = 'optional'  # 'mandatory', 'optional', or 'none'
 ACCOUNT_UNIQUE_EMAIL = True
 ACCOUNT_ADAPTER = 'users.adapters.CustomAccountAdapter'
 SOCIALACCOUNT_ADAPTER = 'users.adapters.CustomSocialAccountAdapter'
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https' if USE_HTTPS else 'http'
 
 # Social Account Settings
 # Note: Google OAuth credentials are configured in Django Admin under Social Applications
@@ -291,13 +306,6 @@ if not DEBUG:
     # - On a fresh VPS accessed over plain HTTP (no SSL yet), secure cookies will BREAK sessions,
     #   which makes the frontend appear "stuck" on processing because status polling can't
     #   access the same session.
-    USE_HTTPS = env.bool('USE_HTTPS', default=False)
-
-    # If you're behind a reverse proxy that terminates SSL (e.g. Nginx), enable this so Django
-    # correctly detects HTTPS when the proxy sends X-Forwarded-Proto.
-    if USE_HTTPS:
-        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-
     # Keep redirects disabled by default (Railway / many proxies already handle HTTPS redirects).
     # If you enable HTTPS on your VPS and want Django to redirect HTTP -> HTTPS, set:
     # SECURE_SSL_REDIRECT=True in environment.
@@ -306,6 +314,30 @@ if not DEBUG:
     # Only mark cookies as Secure when HTTPS is actually in use.
     SESSION_COOKIE_SECURE = USE_HTTPS
     CSRF_COOKIE_SECURE = USE_HTTPS
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    CSRF_COOKIE_SAMESITE = 'Lax'
+
+    # Share session/csrf cookies across apex + www when using a custom domain.
+    _cookie_domain = env('COOKIE_DOMAIN', default='')
+    if not _cookie_domain:
+        if 'colorify.pro' in ALLOWED_HOSTS or 'www.colorify.pro' in ALLOWED_HOSTS:
+            _cookie_domain = '.colorify.pro'
+    if _cookie_domain:
+        SESSION_COOKIE_DOMAIN = _cookie_domain
+        CSRF_COOKIE_DOMAIN = _cookie_domain
+
+    # If CSRF trusted origins isn't explicitly set, derive it from explicit ALLOWED_HOSTS.
+    # (Wildcards like ".up.railway.app" can't be expanded safely; set CSRF_TRUSTED_ORIGINS via env.)
+    if not CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS = []
+        for host in ALLOWED_HOSTS:
+            if not host or host in ('localhost', '127.0.0.1'):
+                continue
+            if host.startswith('.'):
+                continue
+            if '*' in host:
+                continue
+            CSRF_TRUSTED_ORIGINS.append(f'https://{host}')
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
