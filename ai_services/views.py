@@ -5,7 +5,6 @@ import logging
 import json
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, parser_classes, renderer_classes
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.renderers import JSONRenderer
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -196,7 +195,7 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @renderer_classes([JSONRenderer])  # Always return JSON (frontend polling relies on JSON)
 @parser_classes([MultiPartParser, FormParser])
 def upload_and_process(request):
@@ -205,11 +204,21 @@ def upload_and_process(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; return 401 JSON if needed
 @renderer_classes([JSONRenderer])  # Always return JSON (frontend polling relies on JSON)
 def get_process_status(request, image_id):
     """Get processing status of an image."""
     try:
+        if not request.user or not request.user.is_authenticated:
+            return Response(
+                {
+                    "error": "authentication_required",
+                    "message": "Please login to view processing status.",
+                    "login_url": "/auth/login/",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         processed_image = ProcessedImage.objects.get(pk=image_id)
 
         # Auth-only access in free mode
@@ -247,7 +256,7 @@ def get_process_status(request, image_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def enhance_image(request):
     """Enhance image (alias for upload_and_process with enhance type)."""
@@ -255,7 +264,7 @@ def enhance_image(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def super_resolution(request):
     """Super resolution processing."""
@@ -263,7 +272,7 @@ def super_resolution(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def colorize(request):
     """Colorize black and white image."""
@@ -271,7 +280,7 @@ def colorize(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def denoise(request):
     """Denoise image."""
@@ -279,7 +288,7 @@ def denoise(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def sharpen(request):
     """Sharpen image."""
@@ -287,7 +296,7 @@ def sharpen(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def remove_background(request):
     """Remove background from image."""
@@ -295,7 +304,7 @@ def remove_background(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def enhance_face(request):
     """Enhance faces in image."""
@@ -306,7 +315,7 @@ def enhance_face(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def colorize_restore(request):
     """
@@ -317,7 +326,7 @@ def colorize_restore(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def compress(request):
     """Compress image."""
@@ -330,7 +339,7 @@ def compress(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([])  # Allow anonymous; we return a clean 401 JSON on demand
 @parser_classes([MultiPartParser, FormParser])
 def convert_format(request):
     """Convert image format."""
