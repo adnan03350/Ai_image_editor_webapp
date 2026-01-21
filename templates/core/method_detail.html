@@ -807,7 +807,7 @@ function drawBbox() {
                 
                 // If not authenticated, redirect to login (only after user clicks Process)
                 if (!response.ok && (response.status === 401 || data.error === 'authentication_required')) {
-                    window.location.href = data.login_url || "{% url 'users:login' %}";
+                    window.location.href = data.login_url || "{% url 'users:login' %}?next={{ request.get_full_path|urlencode }}";
                     return;
                 }
                 

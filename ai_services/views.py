@@ -3,6 +3,7 @@ Views for AI services app.
 """
 import logging
 import json
+from urllib.parse import quote, urlparse
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, parser_classes, renderer_classes
 from rest_framework.response import Response
@@ -26,12 +27,22 @@ def _upload_and_process_internal(request, process_type_override=None, parameters
     """Upload image and start processing. Internal helper function - not a view."""
     # Free mode: require login only when uploading/processing
     if not request.user or not request.user.is_authenticated:
+        referer = request.META.get("HTTP_REFERER", "") or ""
+        next_path = "/"
+        try:
+            parsed = urlparse(referer)
+            # Keep only path+query (avoid embedding full origin in ?next=)
+            next_path = parsed.path or "/"
+            if parsed.query:
+                next_path = f"{next_path}?{parsed.query}"
+        except Exception:
+            next_path = "/"
         return Response(
             {
                 "error": "authentication_required",
                 "message": "Please login or register to upload and process images.",
-                "login_url": "/auth/login/",
-                "register_url": "/auth/register/",
+                "login_url": f"/auth/login/?next={quote(next_path)}",
+                "register_url": f"/auth/register/?next={quote(next_path)}",
             },
             status=status.HTTP_401_UNAUTHORIZED,
         )
