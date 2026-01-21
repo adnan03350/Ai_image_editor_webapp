@@ -409,11 +409,22 @@ class SharpenService(BaseAIService):
 class BackgroundRemovalService(BaseAIService):
     """Service for background removal using U²-Net (rembg)."""
     
+    # Shared session per process to avoid re-loading the ONNX model for every request
+    _shared_session = None
+    
     def load_model(self):
         """Load U²-Net model for background removal."""
         try:
+            import os
             import rembg
             self.remove_func = rembg.remove
+            
+            # Prefer faster model on CPU; override via env if you want.
+            # Examples: u2net (slower/better), u2netp (faster), isnet-general-use (often good)
+            model_name = (os.getenv("REMBG_MODEL", "u2netp") or "u2netp").strip()
+            if BackgroundRemovalService._shared_session is None:
+                BackgroundRemovalService._shared_session = rembg.new_session(model_name)
+                logger.info("Background removal session initialized (model=%s)", model_name)
             self.model_loaded = True
             logger.info("Background removal service (U²-Net) loaded successfully")
         except ImportError:
@@ -427,21 +438,42 @@ class BackgroundRemovalService(BaseAIService):
         """Process image for background removal."""
         self._ensure_model_loaded()
         try:
+            import os
+
+            # Speed lever: downscale huge inputs before inference (keeps output size by upscaling back).
+            max_dim = int(os.getenv("REMBG_MAX_DIM", "1024") or "1024")
+
             if isinstance(image, Image.Image):
-                # Convert PIL to bytes for rembg
-                img_bytes = BytesIO()
-                image.save(img_bytes, format='PNG')
-                img_bytes.seek(0)
-                output_bytes = self.remove_func(img_bytes.read())
-                return Image.open(BytesIO(output_bytes)).convert('RGBA')
+                src = image.convert("RGBA")
             else:
-                # Convert numpy array to PIL first
-                pil_image = Image.fromarray(image)
-                img_bytes = BytesIO()
-                pil_image.save(img_bytes, format='PNG')
-                img_bytes.seek(0)
+                src = Image.fromarray(image).convert("RGBA")
+
+            orig_w, orig_h = src.size
+            resized = src
+            if max_dim and max(orig_w, orig_h) > max_dim:
+                scale = max_dim / float(max(orig_w, orig_h))
+                new_w = max(1, int(orig_w * scale))
+                new_h = max(1, int(orig_h * scale))
+                resized = src.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+            img_bytes = BytesIO()
+            resized.save(img_bytes, format="PNG")
+            img_bytes.seek(0)
+
+            session = BackgroundRemovalService._shared_session
+            if session is None:
                 output_bytes = self.remove_func(img_bytes.read())
-                return Image.open(BytesIO(output_bytes)).convert('RGBA')
+            else:
+                output_bytes = self.remove_func(
+                    img_bytes.read(),
+                    session=session,
+                    alpha_matting=False,
+                )
+
+            out = Image.open(BytesIO(output_bytes)).convert("RGBA")
+            if out.size != (orig_w, orig_h):
+                out = out.resize((orig_w, orig_h), Image.Resampling.LANCZOS)
+            return out
         except Exception as e:
             logger.error(f"Background removal processing failed: {e}")
             raise
