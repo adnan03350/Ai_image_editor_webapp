@@ -829,7 +829,9 @@ function drawBbox() {
                 document.getElementById('loading-overlay').classList.add('hidden');
                 processBtn.disabled = false;
                 
-                alert('Processing failed: ' + error.message);
+                const rawMsg = (error && error.message) ? String(error.message) : 'Processing failed.';
+                const msg = /^processing failed/i.test(rawMsg) ? rawMsg : `Processing failed: ${rawMsg}`;
+                alert(msg);
             }
         }); // End of processBtn click handler
     } // End of if (processBtn)
@@ -894,8 +896,9 @@ function drawBbox() {
                 document.getElementById('loading-overlay').classList.add('hidden');
                 processBtn.disabled = false;
                 
-                const errorMsg = (data && (data.error || data.detail || data.message)) || 'Processing failed';
-                alert('Processing failed: ' + errorMsg);
+                const rawMsg = (data && (data.error_message || data.error || data.detail || data.message)) || 'Processing failed.';
+                const msg = /^processing failed/i.test(String(rawMsg)) ? String(rawMsg) : `Processing failed: ${rawMsg}`;
+                alert(msg);
             }
         } catch (error) {
             console.error('Error polling status:', error);
