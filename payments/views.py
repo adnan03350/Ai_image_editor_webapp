@@ -50,6 +50,7 @@ def pricing(request):
         'user_subscription': user_subscription,
         'is_subscribed': is_subscribed,
         'stripe_publishable_key': settings.STRIPE_PUBLISHABLE_KEY,
+        'stripe_configured': bool(settings.STRIPE_SECRET_KEY),
     }
     return render(request, 'payments/pricing.html', context)
 
