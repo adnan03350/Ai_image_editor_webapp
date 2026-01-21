@@ -161,6 +161,23 @@ def _load_models():
                 # Scan the real filesystem under MODEL_DIR to locate it
                 erase_scratches_file = _find_unique_file(MODEL_DIR, "erase_scratches.py")
             
+            # HARD BLOCK: prevent HuggingFace runtime downloads. The zeroscratches implementation
+            # imports `snapshot_download` at import time. We patch it before exec_module.
+            try:
+                import huggingface_hub  # type: ignore
+                def _snapshot_download_local_only(repo_id: str, *args, **kwargs):  # noqa: ANN001
+                    local_snapshot = os.path.join(MODEL_DIR, "weights", "zeroscratches_snapshot")
+                    if not os.path.isdir(local_snapshot):
+                        raise FileNotFoundError(
+                            "ZeroScratches snapshot missing: "
+                            f"{local_snapshot}\n\nTREE:\n{_tree_view(os.path.join(MODEL_DIR, 'weights'))}"
+                        )
+                    return local_snapshot
+                huggingface_hub.snapshot_download = _snapshot_download_local_only  # type: ignore[attr-defined]
+            except Exception:
+                # If huggingface_hub isn't importable, the module import will fail anyway.
+                pass
+
             import importlib.util
             spec = importlib.util.spec_from_file_location("erase_scratches_local", erase_scratches_file)
             erase_module = importlib.util.module_from_spec(spec)
@@ -177,6 +194,21 @@ def _load_models():
             colorizer_file = os.path.join(MODEL_DIR, "utils", "colorizer.py")
             if not os.path.exists(colorizer_file):
                 colorizer_file = _find_unique_file(MODEL_DIR, "colorizer.py")
+
+            # FAIL FAST: required OpenCV DNN assets must be present locally
+            weights_dir = os.path.join(MODEL_DIR, "weights", "caffe_v2")
+            required = [
+                os.path.join(weights_dir, "colorization_deploy_v2.prototxt"),
+                os.path.join(weights_dir, "colorization_release_v2.caffemodel"),
+                os.path.join(weights_dir, "pts_in_hull.npy"),
+            ]
+            missing = [p for p in required if not os.path.exists(p)]
+            if missing:
+                raise FileNotFoundError(
+                    "Missing local colorization weights:\n- "
+                    + "\n- ".join(missing)
+                    + f"\n\nTREE:\n{_tree_view(os.path.join(MODEL_DIR, 'weights'))}"
+                )
             
             import importlib.util
             spec = importlib.util.spec_from_file_location("colorizer_local", colorizer_file)
@@ -246,29 +278,34 @@ def _load_models():
                 logger.warning(f"Could not patch installed basicsr.utils.misc: {e}")
             
             # Clear ALL basicsr modules from sys.modules to force reload from local codeformer
-            # This is critical so that ARCH_REGISTRY uses the local registry with CodeFormer
-            basicsr_modules_to_remove = [
-                'basicsr',
-                'basicsr.utils',
-                'basicsr.utils.misc',
-                'basicsr.utils.registry',
-                'basicsr.archs',
-                'basicsr.archs.codeformer_arch',
-                'basicsr.data',
-                'basicsr.data.degradations',
-            ]
-            for module_name in basicsr_modules_to_remove:
-                if module_name in sys.modules:
+            for module_name in list(sys.modules.keys()):
+                if module_name == "basicsr" or module_name.startswith("basicsr."):
                     del sys.modules[module_name]
-                    logger.info(f"Cleared cached module: {module_name}")
             
-            # Import local basicsr.archs to register CodeFormer in ARCH_REGISTRY
-            # This must happen BEFORE resotre.py imports ARCH_REGISTRY
             try:
-                import basicsr.archs
-                logger.info("Imported local basicsr.archs to register CodeFormer")
+                import importlib
+                importlib.import_module("basicsr.archs.codeformer_arch")
+                logger.info("Registered CodeFormer arch from local codeformer basicsr")
             except Exception as e:
-                logger.warning(f"Could not import local basicsr.archs: {e}")
+                logger.warning(f"Could not import local CodeFormer arch: {e}")
+
+            # HARD BLOCK: prevent CodeFormer weight downloads via basicsr download_util.
+            # Map known URLs to local files under MODEL_DIR/weights.
+            try:
+                import basicsr.utils.download_util as download_util  # type: ignore
+                def _load_file_from_url_local_only(url: str, model_dir: str, progress: bool = True, file_name=None):  # noqa: ANN001
+                    # We only support the specific CodeFormer URLs used in resotre.py.
+                    fname = os.path.basename(url)
+                    local_dir = os.path.join(MODEL_DIR, model_dir)
+                    local_path = os.path.join(local_dir, fname)
+                    if not os.path.exists(local_path):
+                        raise FileNotFoundError(
+                            f"Missing local weight file: {local_path}\n\nTREE:\n{_tree_view(os.path.join(MODEL_DIR, 'weights'))}"
+                        )
+                    return local_path
+                download_util.load_file_from_url = _load_file_from_url_local_only  # type: ignore[attr-defined]
+            except Exception:
+                pass
             
             # Apply patch before executing module
             _patch_basicsr_degradations()
@@ -301,6 +338,52 @@ def _load_models():
         logger.error(traceback.format_exc())
         logger.error("=" * 60)
         raise RuntimeError(f"Model loading failed: {e}") from e
+
+
+def get_colorizer_only():
+    """
+    Load ONLY the OpenCV DNN Caffe colorizer from the local model folder.
+    Returns a callable: (image_bgr: np.ndarray) -> np.ndarray
+    """
+    global _colorizer
+    if _colorizer is not None:
+        return _colorizer
+
+    if not os.path.isdir(MODEL_DIR):
+        raise FileNotFoundError(f"MODEL_DIR not found: {MODEL_DIR}")
+
+    colorizer_file = os.path.join(MODEL_DIR, "utils", "colorizer.py")
+    if not os.path.exists(colorizer_file):
+        colorizer_file = _find_unique_file(MODEL_DIR, "colorizer.py")
+
+    weights_dir = os.path.join(MODEL_DIR, "weights", "caffe_v2")
+    required = [
+        os.path.join(weights_dir, "colorization_deploy_v2.prototxt"),
+        os.path.join(weights_dir, "colorization_release_v2.caffemodel"),
+        os.path.join(weights_dir, "pts_in_hull.npy"),
+    ]
+    missing = [p for p in required if not os.path.exists(p)]
+    if missing:
+        raise FileNotFoundError(
+            "Missing local colorization weights:\n- "
+            + "\n- ".join(missing)
+            + f"\n\nTREE:\n{_tree_view(os.path.join(MODEL_DIR, 'weights'))}"
+        )
+
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("colorizer_local_only", colorizer_file)
+    mod = importlib.util.module_from_spec(spec)
+    old_cwd = os.getcwd()
+    try:
+        os.chdir(MODEL_DIR)
+        spec.loader.exec_module(mod)
+    finally:
+        os.chdir(old_cwd)
+
+    if not hasattr(mod, "colorize_image"):
+        raise RuntimeError(f"colorize_image not found in {colorizer_file}")
+    _colorizer = mod.colorize_image
+    return _colorizer
 
 
 def _colorize_and_restore_image(image: Image.Image) -> Image.Image:

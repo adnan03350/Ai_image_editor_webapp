@@ -224,36 +224,30 @@ class ColorizationService(BaseAIService):
     """
     Service for image colorization.
 
-    Uses DeOldify (GAN-based) from the local `DeOldify/` folder when available.
-    We do NOT auto-download or switch to different colorization models here.
+    Uses ONLY the local models shipped under:
+      /app/Colorizartion_&_Restoration/Colorizartion_&_Restoration/
+
+    This is the same OpenCV DNN Caffe colorizer used by the combined Colorize & Restore pipeline.
+    No runtime downloads.
     """
     
     def __init__(self):
         super().__init__()
-        self.deoldify_colorizer = None
-        self.deoldify_model_type = None
+        self._colorize_func = None
     
     def load_model(self):
-        """Load DeOldify GAN-based colorization model."""
-        if not self.model_loaded:
-            try:
-                from .deoldify_wrapper import load_deoldify_or_raise
-                self.deoldify_colorizer, self.deoldify_model_type = load_deoldify_or_raise()
-                logger.info(f"DeOldify {self.deoldify_model_type} GAN model loaded successfully")
-            except Exception as e:
-                # Fail fast with a clear error (no silent fallback)
-                raise
-            self.model_loaded = True
+        """Load local OpenCV DNN colorizer from Colorizartion_&_Restoration directory."""
+        if self.model_loaded:
+            return
+        from .colorize_and_restore import get_colorizer_only
+        self._colorize_func = get_colorizer_only()
+        self.model_loaded = True
     
     def process(self, image, **kwargs):
-        """Process image for colorization using DeOldify (GAN-based)."""
+        """Process image for colorization using the local OpenCV DNN colorizer."""
         self._ensure_model_loaded()
-
-        if not self.deoldify_colorizer:
-            raise RuntimeError(
-                "DeOldify is not available in this deployment. "
-                "Please ensure the bundled `DeOldify/` dependencies are installed (see DEOLDIFY_SETUP.md)."
-            )
+        if self._colorize_func is None:
+            raise RuntimeError("Local colorizer is not initialized")
         
         try:
             # Convert to PIL Image if needed
@@ -288,11 +282,14 @@ class ColorizationService(BaseAIService):
                 # For already-colored images, just return enhanced version
                 return self._enhance_colors(image)
             
-            # Colorize using DeOldify GAN model
-            result = self._colorize_with_deoldify(image)
+            img_bgr = cv2.cvtColor(np.array(image.convert('RGB')), cv2.COLOR_RGB2BGR)
+            colorized_bgr = self._colorize_func(img_bgr)
+            if colorized_bgr is None:
+                raise RuntimeError("Colorizer returned None")
+            result = Image.fromarray(cv2.cvtColor(colorized_bgr, cv2.COLOR_BGR2RGB)).convert('RGB')
             
             if result is None:
-                raise RuntimeError("DeOldify colorization failed. Please check DeOldify setup.")
+                raise RuntimeError("Colorization failed.")
             
             return result
             
