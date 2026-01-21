@@ -221,12 +221,18 @@ class SuperResolutionService(BaseAIService):
 
 
 class ColorizationService(BaseAIService):
-    """Service for image colorization using DeOldify (GAN-based) with proper preprocessing/postprocessing."""
+    """
+    Service for image colorization.
+
+    Preferred: DeOldify (GAN-based) if available.
+    Fallback: OpenCV DNN (Caffe) colorization model, auto-downloaded on first use.
+    """
     
     def __init__(self):
         super().__init__()
         self.deoldify_colorizer = None
         self.deoldify_model_type = None
+        self._opencv_net = None
     
     def load_model(self):
         """Load DeOldify GAN-based colorization model."""
@@ -245,14 +251,8 @@ class ColorizationService(BaseAIService):
             self.model_loaded = True
     
     def process(self, image, **kwargs):
-        """Process image for colorization using DeOldify GAN model."""
+        """Process image for colorization (DeOldify if available, otherwise OpenCV DNN fallback)."""
         self._ensure_model_loaded()
-        
-        if not self.deoldify_colorizer:
-            raise RuntimeError(
-                "DeOldify is not installed. For realistic GAN-based colorization, "
-                "please clone the DeOldify repository. See DEOLDIFY_SETUP.md for instructions."
-            )
         
         try:
             # Convert to PIL Image if needed
@@ -287,17 +287,131 @@ class ColorizationService(BaseAIService):
                 # For already-colored images, just return enhanced version
                 return self._enhance_colors(image)
             
-            # Colorize using DeOldify GAN model
-            result = self._colorize_with_deoldify(image)
+            # Colorize (DeOldify preferred; fallback to OpenCV DNN if DeOldify isn't available)
+            if self.deoldify_colorizer:
+                result = self._colorize_with_deoldify(image)
+            else:
+                logger.info("DeOldify not available; using OpenCV DNN colorization fallback.")
+                result = self._colorize_with_opencv_dnn(image)
             
             if result is None:
-                raise RuntimeError("DeOldify colorization failed. Please check DeOldify installation.")
+                raise RuntimeError("Colorization failed. Please try again with a different image.")
             
             return result
             
         except Exception as e:
             logger.error(f"Colorization processing failed: {e}")
             raise
+
+    def _ensure_opencv_dnn_loaded(self):
+        """Load OpenCV DNN colorization model and set required layer blobs."""
+        if self._opencv_net is not None:
+            return
+
+        # Prefer local model assets shipped with the project (if present),
+        # otherwise download into AI_MODELS_DIR on first use.
+        assets_dir = settings.AI_MODELS_DIR / "opencv_colorization"
+        assets_dir.mkdir(parents=True, exist_ok=True)
+
+        # Some deployments include these assets under the Colorizartion_&_Restoration weights folder.
+        local_candidates = [
+            getattr(settings, "BASE_DIR", None) / "Colorizartion_&_Restoration" / "Colorizartion_&_Restoration" / "weights" / "caffe_v2"
+            if getattr(settings, "BASE_DIR", None) else None,
+            getattr(settings, "BASE_DIR", None) / "Colorizartion_&_Restoration" / "weights" / "caffe_v2"
+            if getattr(settings, "BASE_DIR", None) else None,
+        ]
+        local_candidates = [p for p in local_candidates if p is not None]
+
+        def _pick_or_download(filename: str, urls: list[str]):
+            for cand in local_candidates:
+                try:
+                    p = cand / filename
+                    if p.exists():
+                        logger.info("Using local colorization asset: %s", p)
+                        return p
+                except Exception:
+                    continue
+
+            dest = assets_dir / filename
+            if dest.exists():
+                return dest
+
+            last_err = None
+            for url in urls:
+                try:
+                    logger.info("Downloading colorization asset %s from %s", filename, url)
+                    r = requests.get(url, stream=True, timeout=300)
+                    r.raise_for_status()
+                    tmp = dest.with_suffix(dest.suffix + ".part")
+                    with open(tmp, "wb") as f:
+                        for chunk in r.iter_content(chunk_size=1024 * 1024):
+                            if chunk:
+                                f.write(chunk)
+                    tmp.replace(dest)
+                    return dest
+                except Exception as e:
+                    last_err = e
+                    continue
+            raise RuntimeError(f"Failed to download required colorization asset: {filename}. Error: {last_err}")
+
+        prototxt = _pick_or_download(
+            "colorization_deploy_v2.prototxt",
+            [
+                "https://raw.githubusercontent.com/richzhang/colorization/master/models/colorization_deploy_v2.prototxt",
+                "https://github.com/richzhang/colorization/raw/master/models/colorization_deploy_v2.prototxt",
+            ],
+        )
+        caffemodel = _pick_or_download(
+            "colorization_release_v2.caffemodel",
+            [
+                "https://raw.githubusercontent.com/richzhang/colorization/master/models/colorization_release_v2.caffemodel",
+                "https://github.com/richzhang/colorization/raw/master/models/colorization_release_v2.caffemodel",
+            ],
+        )
+        pts_in_hull = _pick_or_download(
+            "pts_in_hull.npy",
+            [
+                "https://raw.githubusercontent.com/richzhang/colorization/master/models/pts_in_hull.npy",
+                "https://github.com/richzhang/colorization/raw/master/models/pts_in_hull.npy",
+            ],
+        )
+
+        net = cv2.dnn.readNetFromCaffe(str(prototxt), str(caffemodel))
+        pts = np.load(str(pts_in_hull))
+        pts = pts.transpose().reshape(2, 313, 1, 1)
+
+        # Set the cluster centers and rebalancing on the network layers
+        class8 = net.getLayerId("class8_ab")
+        conv8 = net.getLayerId("conv8_313_rh")
+        net.getLayer(class8).blobs = [pts.astype("float32")]
+        net.getLayer(conv8).blobs = [np.full((1, 313), 2.606, dtype="float32")]
+
+        self._opencv_net = net
+
+    def _colorize_with_opencv_dnn(self, image: Image.Image):
+        """Colorize a grayscale image using OpenCV DNN (Caffe) colorization model."""
+        self._ensure_opencv_dnn_loaded()
+        if self._opencv_net is None:
+            return None
+
+        # OpenCV DNN model expects L channel input normalized similarly to the original paper.
+        img_rgb = np.array(image.convert("RGB"))
+        img_rgb_f = img_rgb.astype("float32") / 255.0
+        lab = cv2.cvtColor(img_rgb_f, cv2.COLOR_RGB2LAB)
+        L = lab[:, :, 0]
+
+        # Resize L channel to network input
+        L_rs = cv2.resize(L, (224, 224))
+        L_rs -= 50
+        self._opencv_net.setInput(cv2.dnn.blobFromImage(L_rs))
+        ab = self._opencv_net.forward()[0, :, :, :].transpose((1, 2, 0))
+        ab_us = cv2.resize(ab, (img_rgb.shape[1], img_rgb.shape[0]))
+
+        lab_out = np.concatenate((L[:, :, np.newaxis], ab_us), axis=2)
+        rgb_out = cv2.cvtColor(lab_out, cv2.COLOR_LAB2RGB)
+        rgb_out = np.clip(rgb_out, 0, 1)
+        rgb_out = (rgb_out * 255).astype("uint8")
+        return Image.fromarray(rgb_out)
     
     def _colorize_with_deoldify(self, image: Image.Image):
         """Colorize image using DeOldify GAN model with proper preprocessing/postprocessing."""
