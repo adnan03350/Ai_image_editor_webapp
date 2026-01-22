@@ -71,89 +71,116 @@ logger = logging.getLogger(__name__)
 class SuperResolutionService(BaseAIService):
     """Service for image super-resolution using Real-ESRGAN."""
     
+    # Shared model instance across all requests (loaded once, reused)
+    _shared_model = None
+    _model_lock = None
+    
     def load_model(self):
-        """Load Real-ESRGAN model."""
+        """Load Real-ESRGAN model (shared instance for performance)."""
+        # Use shared model instance to avoid reloading on every request
+        if SuperResolutionService._shared_model is not None:
+            self.model = SuperResolutionService._shared_model
+            self.model_loaded = True
+            logger.debug("Using cached Real-ESRGAN model instance")
+            return
+        
         try:
             from realesrgan import RealESRGANer
+            import threading
             
-            model_path = settings.AI_MODELS_DIR / 'RealESRGAN_x4plus.pth'
+            # Thread-safe model loading
+            if SuperResolutionService._model_lock is None:
+                SuperResolutionService._model_lock = threading.Lock()
             
-            # Ensure model directory exists
-            settings.AI_MODELS_DIR.mkdir(parents=True, exist_ok=True)
-            
-            # Download model if it doesn't exist or if it's corrupted
-            should_download = False
-            if not model_path.exists():
-                should_download = True
-                logger.info("Real-ESRGAN model not found. Downloading...")
-            else:
-                # Check if file is valid by trying to load it
-                try:
-                    checkpoint = torch.load(str(model_path), map_location='cpu', weights_only=False)
-                    if not isinstance(checkpoint, dict) or 'params' not in checkpoint and 'params_ema' not in checkpoint:
-                        logger.warning("Model file appears corrupted, re-downloading...")
-                        should_download = True
-                except Exception as e:
-                    logger.warning(f"Model file appears corrupted ({e}), re-downloading...")
+            with SuperResolutionService._model_lock:
+                # Double-check after acquiring lock
+                if SuperResolutionService._shared_model is not None:
+                    self.model = SuperResolutionService._shared_model
+                    self.model_loaded = True
+                    return
+                
+                model_path = settings.AI_MODELS_DIR / 'RealESRGAN_x4plus.pth'
+                
+                # Ensure model directory exists
+                settings.AI_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+                
+                # Download model if it doesn't exist or if it's corrupted
+                should_download = False
+                if not model_path.exists():
                     should_download = True
-            
-            if should_download:
-                model_url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
-                try:
-                    response = requests.get(model_url, stream=True, timeout=300)
-                    response.raise_for_status()
-                    total_size = int(response.headers.get('content-length', 0))
-                    downloaded_size = 0
-                    with open(model_path, 'wb') as f:
-                        for chunk in response.iter_content(chunk_size=8192):
-                            f.write(chunk)
-                            downloaded_size += len(chunk)
-                            if total_size:
-                                progress = (downloaded_size / total_size) * 100
-                                if int(progress) % 10 == 0:
-                                    logger.info(f"Downloaded {downloaded_size / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB ({progress:.1f}%)")
-                    logger.info(f"Real-ESRGAN model downloaded to {model_path}")
-                except Exception as e:
-                    logger.error(f"Failed to download Real-ESRGAN model: {e}")
-                    raise
-            
-            # Initialize RealESRGANer
-            # Manually build the model architecture to avoid the NoneType error
-            # RealESRGAN_x4plus uses RRDBNet architecture
-            from basicsr.archs.rrdbnet_arch import RRDBNet
-            
-            # Build the model architecture for RealESRGAN_x4plus
-            # Parameters: num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=4
-            model = RRDBNet(
-                num_in_ch=3,
-                num_out_ch=3,
-                num_feat=64,
-                num_block=23,
-                num_grow_ch=32,
-                scale=4
-            )
-            
-            # Patch basicsr.data.degradations is already done at module level
-            # Just verify it exists before importing RealESRGANer
-            if 'basicsr.data.degradations' not in sys.modules:
-                sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
-                logger.info("Created basicsr.data.degradations in sys.modules during load_model")
-            
-            # Initialize RealESRGANer with the manually built model
-            # Use tiling for CPU to reduce memory usage (tile=512 for CPU/VPS, 0 for GPU)
-            tile_size = 0 if self.device.type == 'cuda' else 512
-            self.model = RealESRGANer(
-                scale=4,
-                model_path=str(model_path),
-                model=model,  # Use the manually built model architecture
-                tile=tile_size,  # Enable smaller tiling for CPU to reduce memory
-                tile_pad=10,
-                pre_pad=0,
-                half=self.device.type == 'cuda',
-                gpu_id=0 if self.device.type == 'cuda' else None,
-            )
-            self.model_loaded = True
-            logger.info("Super-resolution service (Real-ESRGAN) loaded successfully")
+                    logger.info("Real-ESRGAN model not found. Downloading...")
+                else:
+                    # Check if file is valid by trying to load it
+                    try:
+                        checkpoint = torch.load(str(model_path), map_location='cpu', weights_only=False)
+                        if not isinstance(checkpoint, dict) or 'params' not in checkpoint and 'params_ema' not in checkpoint:
+                            logger.warning("Model file appears corrupted, re-downloading...")
+                            should_download = True
+                    except Exception as e:
+                        logger.warning(f"Model file appears corrupted ({e}), re-downloading...")
+                        should_download = True
+                
+                if should_download:
+                    model_url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+                    try:
+                        response = requests.get(model_url, stream=True, timeout=300)
+                        response.raise_for_status()
+                        total_size = int(response.headers.get('content-length', 0))
+                        downloaded_size = 0
+                        with open(model_path, 'wb') as f:
+                            for chunk in response.iter_content(chunk_size=8192):
+                                f.write(chunk)
+                                downloaded_size += len(chunk)
+                                if total_size:
+                                    progress = (downloaded_size / total_size) * 100
+                                    if int(progress) % 10 == 0:
+                                        logger.info(f"Downloaded {downloaded_size / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB ({progress:.1f}%)")
+                        logger.info(f"Real-ESRGAN model downloaded to {model_path}")
+                    except Exception as e:
+                        logger.error(f"Failed to download Real-ESRGAN model: {e}")
+                        raise
+                
+                # Initialize RealESRGANer
+                # Manually build the model architecture to avoid the NoneType error
+                # RealESRGAN_x4plus uses RRDBNet architecture
+                from basicsr.archs.rrdbnet_arch import RRDBNet
+                
+                # Build the model architecture for RealESRGAN_x4plus
+                # Parameters: num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=4
+                model = RRDBNet(
+                    num_in_ch=3,
+                    num_out_ch=3,
+                    num_feat=64,
+                    num_block=23,
+                    num_grow_ch=32,
+                    scale=4
+                )
+                
+                # Patch basicsr.data.degradations is already done at module level
+                # Just verify it exists before importing RealESRGANer
+                if 'basicsr.data.degradations' not in sys.modules:
+                    sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
+                    logger.info("Created basicsr.data.degradations in sys.modules during load_model")
+                
+                # Initialize RealESRGANer with the manually built model
+                # Use tiling for CPU to reduce memory usage (tile=512 for CPU/VPS, 0 for GPU)
+                tile_size = 0 if self.device.type == 'cuda' else 512
+                shared_model = RealESRGANer(
+                    scale=4,
+                    model_path=str(model_path),
+                    model=model,  # Use the manually built model architecture
+                    tile=tile_size,  # Enable smaller tiling for CPU to reduce memory
+                    tile_pad=10,
+                    pre_pad=0,
+                    half=self.device.type == 'cuda',
+                    gpu_id=0 if self.device.type == 'cuda' else None,
+                )
+                
+                # Cache the model instance
+                SuperResolutionService._shared_model = shared_model
+                self.model = shared_model
+                self.model_loaded = True
+                logger.info("Super-resolution service (Real-ESRGAN) loaded and cached successfully")
         except ImportError:
             logger.error("Real-ESRGAN package is required. Install with: pip install realesrgan basicsr")
             raise
@@ -193,8 +220,9 @@ class SuperResolutionService(BaseAIService):
             if self.device.type == 'cuda':
                 torch.cuda.empty_cache()
             
-            # Process with Real-ESRGAN
-            output, _ = self.model.enhance(img_bgr, outscale=4)
+            # Process with Real-ESRGAN (use torch.no_grad for inference speed)
+            with torch.no_grad():
+                output, _ = self.model.enhance(img_bgr, outscale=4)
             
             # Clear memory after processing
             del img_bgr, img_array
