@@ -4,8 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
-    <link rel="shortcut icon" href="{% static 'favicon.svg' %}">
     <title>{% block title %}Colorify.pro - Professional AI-Powered Image Processing{% endblock %}</title>
     <!-- Preload critical CSS and fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -425,6 +423,17 @@
         
         // Initialize particles
         createParticles();
+        
+        // Mobile navigation toggle
+        const mobileNavToggle = document.getElementById('mobile-nav-toggle');
+        const mobileNav = document.getElementById('mobile-nav');
+        if (mobileNavToggle && mobileNav) {
+            mobileNavToggle.addEventListener('click', () => {
+                const isExpanded = mobileNavToggle.getAttribute('aria-expanded') === 'true';
+                mobileNav.classList.toggle('hidden');
+                mobileNavToggle.setAttribute('aria-expanded', String(!isExpanded));
+            });
+        }
     </script>
     {% block extra_js %}{% endblock %}
 </body>
