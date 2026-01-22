@@ -100,6 +100,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 # Payments UI is disabled for now (app is fully free)
                 # 'payments.context_processors.subscription_context',
+                'core.context_processors.analytics_context',
             ],
         },
     },
