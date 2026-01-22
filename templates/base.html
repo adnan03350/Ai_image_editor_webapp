@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+    <link rel="shortcut icon" href="{% static 'favicon.svg' %}">
     <title>{% block title %}Colorify.pro - Professional AI-Powered Image Processing{% endblock %}</title>
     <!-- Preload critical CSS and fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,24 +51,9 @@
             box-sizing: border-box;
         }
         
-        html, body {
-            overflow-x: hidden;
-            max-width: 100vw;
-        }
-        
         body { 
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        }
-        
-        /* Mobile-first: Prevent horizontal scroll */
-        @media (max-width: 768px) {
-            * {
-                max-width: 100%;
-            }
-            img {
-                max-width: 100%;
-                height: auto;
-            }
+            overflow-x: hidden;
         }
         
         .bg-gradient-animated {
