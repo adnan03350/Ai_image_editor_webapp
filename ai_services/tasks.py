@@ -23,14 +23,13 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=1, time_limit=10, soft_time_limit=8)
+@shared_task(bind=True, max_retries=1, time_limit=10, soft_time_limit=9)
 def process_image(self, image_id):
     """
     Process an image using the appropriate AI service.
-    Hard timeout: 10 seconds, Soft timeout: 8 seconds.
+    Hard timeout: 10 seconds, Soft timeout: 9 seconds.
     """
-    import signal
-    import threading
+    from celery.exceptions import SoftTimeLimitExceeded
     
     try:
         processed_image = ProcessedImage.objects.get(id=image_id)
@@ -143,6 +142,13 @@ def process_image(self, image_id):
             
             logger.info(f"Successfully processed image {image_id}")
             
+        except SoftTimeLimitExceeded:
+            # Soft time limit hit - task can still continue until hard limit
+            # Log warning but allow task to finish if close to completion
+            logger.warning(f"Soft time limit exceeded for image {image_id}, but allowing task to continue")
+            # Don't raise - let task continue until hard limit
+            # If we're here, we might still be able to save the result
+            raise  # Re-raise to let Celery handle it, but task may still complete
         except Exception as e:
             logger.error(f"Error processing image {image_id}: {e}")
             processed_image.status = 'failed'
@@ -161,6 +167,18 @@ def process_image(self, image_id):
             
     except ProcessedImage.DoesNotExist:
         logger.error(f"ProcessedImage {image_id} not found")
+        raise
+    except SoftTimeLimitExceeded:
+        # Soft time limit exceeded - task may still complete
+        logger.warning(f"Soft time limit exceeded for image {image_id}")
+        # Update status to indicate timeout
+        try:
+            processed_image = ProcessedImage.objects.get(id=image_id)
+            processed_image.status = 'failed'
+            processed_image.error_message = "Processing took too long. Please try again with a smaller image (max 512px for super resolution, 768px for background removal)."
+            processed_image.save()
+        except Exception:
+            pass
         raise
     except Exception as e:
         logger.error(f"Task failed for image {image_id}: {e}")
