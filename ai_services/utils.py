@@ -54,8 +54,17 @@ def process_image_sync(image_id, mask_file=None):
         if not service_class:
             raise ValueError(f"Unknown process type: {processed_image.process_type}")
         
-        # Create service instance and process
-        service = service_class()
+        # Try to get cached service from model manager, otherwise create new
+        from .model_manager import get_cached_service
+        cached_service = get_cached_service(processed_image.process_type)
+        
+        if cached_service:
+            service = cached_service
+            logger.debug(f"Using cached service for {processed_image.process_type}")
+        else:
+            service = service_class()
+            logger.debug(f"Created new service instance for {processed_image.process_type}")
+        
         try:
             # Ensure parameters is a dict (JSONField should return dict, but handle edge cases)
             params = processed_image.parameters

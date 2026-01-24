@@ -23,9 +23,15 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(bind=True, max_retries=1, time_limit=10, soft_time_limit=8)
 def process_image(self, image_id):
-    """Process an image using the appropriate AI service."""
+    """
+    Process an image using the appropriate AI service.
+    Hard timeout: 10 seconds, Soft timeout: 8 seconds.
+    """
+    import signal
+    import threading
+    
     try:
         processed_image = ProcessedImage.objects.get(id=image_id)
         processed_image.status = 'processing'
@@ -51,8 +57,16 @@ def process_image(self, image_id):
         if not service_class:
             raise ValueError(f"Unknown process type: {processed_image.process_type}")
         
-        # Create service instance and process
-        service = service_class()
+        # Try to get cached service from model manager, otherwise create new
+        from .model_manager import get_cached_service
+        cached_service = get_cached_service(processed_image.process_type)
+        
+        if cached_service:
+            service = cached_service
+            logger.debug(f"Using cached service for {processed_image.process_type}")
+        else:
+            service = service_class()
+            logger.debug(f"Created new service instance for {processed_image.process_type}")
         try:
             # Ensure parameters is a dict (JSONField should return dict, but handle edge cases)
             params = processed_image.parameters

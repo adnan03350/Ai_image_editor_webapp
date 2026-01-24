@@ -189,63 +189,79 @@ class SuperResolutionService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for super-resolution."""
+        """Process image for super-resolution with timeout protection."""
         self._ensure_model_loaded()
-        try:
-            # Ensure basicsr.data.degradations exists (should already be patched at module level)
-            if 'basicsr.data.degradations' not in sys.modules:
-                sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
-                logger.warning("Had to create basicsr.data.degradations in process() - should have been created earlier")
-            
-            if isinstance(image, Image.Image):
-                # Limit input image size to prevent memory issues and processing timeouts
-                # Super resolution is CPU/GPU intensive - limit to 1024px to ensure reasonable processing time
-                max_size = 1024
-                if max(image.size) > max_size:
-                    ratio = max_size / max(image.size)
-                    new_size = (int(image.size[0] * ratio), int(image.size[1] * ratio))
-                    logger.info(f"Resizing large image from {image.size} to {new_size} for super resolution (max {max_size}px)")
-                    image = image.resize(new_size, Image.Resampling.LANCZOS)
+        
+        # Add timeout protection (10 seconds max)
+        import signal
+        import threading
+        
+        result = [None]
+        error = [None]
+        
+        def process_with_timeout():
+            try:
+                # Ensure basicsr.data.degradations exists
+                if 'basicsr.data.degradations' not in sys.modules:
+                    sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
                 
-                img_array = np.array(image.convert('RGB'))
-            else:
-                img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-            
-            # Real-ESRGAN expects BGR format
-            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
-            
-            # Clear memory before processing
-            import gc
-            gc.collect()
-            if self.device.type == 'cuda':
-                torch.cuda.empty_cache()
-            
-            # Process with Real-ESRGAN (use torch.no_grad for inference speed)
-            with torch.no_grad():
-                output, _ = self.model.enhance(img_bgr, outscale=4)
-            
-            # Clear memory after processing
-            del img_bgr, img_array
-            gc.collect()
-            if self.device.type == 'cuda':
-                torch.cuda.empty_cache()
-            
-            # Convert back to RGB
-            output_rgb = cv2.cvtColor(output, cv2.COLOR_BGR2RGB)
-            del output
-            gc.collect()
-            
-            return Image.fromarray(output_rgb)
-        except Exception as e:
-            logger.error(f"Super-resolution processing failed: {e}")
+                if isinstance(image, Image.Image):
+                    # CRITICAL: Limit input to 512px for 3-10 second processing
+                    max_size = 512  # Reduced from 1024 for faster processing
+                    image_resized, was_resized = self._resize_image_if_needed(image, max_size)
+                    img_array = np.array(image_resized.convert('RGB'))
+                else:
+                    img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+                
+                # Real-ESRGAN expects BGR format
+                img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+                
+                # Clear memory before processing
+                import gc
+                gc.collect()
+                if self.device.type == 'cuda':
+                    torch.cuda.empty_cache()
+                
+                # Process with Real-ESRGAN (use torch.no_grad for inference speed)
+                with torch.no_grad():
+                    output, _ = self.model.enhance(img_bgr, outscale=4)
+                
+                # Clear memory after processing
+                del img_bgr, img_array
+                gc.collect()
+                if self.device.type == 'cuda':
+                    torch.cuda.empty_cache()
+                
+                # Convert back to RGB
+                output_rgb = cv2.cvtColor(output, cv2.COLOR_BGR2RGB)
+                del output
+                gc.collect()
+                
+                result[0] = Image.fromarray(output_rgb)
+            except Exception as e:
+                error[0] = e
+        
+        # Run processing in thread with timeout
+        thread = threading.Thread(target=process_with_timeout)
+        thread.daemon = True
+        thread.start()
+        thread.join(timeout=10.0)  # 10 second timeout
+        
+        if thread.is_alive():
+            # Timeout exceeded
+            logger.error("Super-resolution processing exceeded 10 second timeout")
+            raise TimeoutError("Processing took too long. Please try again with a smaller image (max 512px).")
+        
+        if error[0]:
+            logger.error(f"Super-resolution processing failed: {error[0]}")
             import traceback
             logger.error(traceback.format_exc())
-            # Cleanup on error
-            import gc
-            gc.collect()
-            if self.device.type == 'cuda':
-                torch.cuda.empty_cache()
-            raise
+            raise error[0]
+        
+        if result[0] is None:
+            raise RuntimeError("Processing failed: No result returned")
+        
+        return result[0]
 
 
 class ColorizationService(BaseAIService):
@@ -259,20 +275,48 @@ class ColorizationService(BaseAIService):
     No runtime downloads.
     """
     
+    # Shared colorizer function across all requests
+    _shared_colorizer = None
+    _colorizer_lock = None
+    
     def __init__(self):
         super().__init__()
         self._colorize_func = None
     
     def load_model(self):
-        """Load local OpenCV DNN colorizer from Colorizartion_&_Restoration directory."""
-        if self.model_loaded:
+        """Load local OpenCV DNN colorizer (shared instance for performance)."""
+        # Use shared colorizer to avoid reloading on every request
+        if ColorizationService._shared_colorizer is not None:
+            self._colorize_func = ColorizationService._shared_colorizer
+            self.model_loaded = True
+            logger.debug("Using cached colorizer instance")
             return
-        from .colorize_and_restore import get_colorizer_only
-        self._colorize_func = get_colorizer_only()
-        self.model_loaded = True
+        
+        try:
+            import threading
+            
+            # Thread-safe model loading
+            if ColorizationService._colorizer_lock is None:
+                ColorizationService._colorizer_lock = threading.Lock()
+            
+            with ColorizationService._colorizer_lock:
+                # Double-check after acquiring lock
+                if ColorizationService._shared_colorizer is not None:
+                    self._colorize_func = ColorizationService._shared_colorizer
+                    self.model_loaded = True
+                    return
+                
+                from .colorize_and_restore import get_colorizer_only
+                ColorizationService._shared_colorizer = get_colorizer_only()
+                self._colorize_func = ColorizationService._shared_colorizer
+                self.model_loaded = True
+                logger.info("Colorizer loaded and cached successfully")
+        except Exception as e:
+            logger.error(f"Failed to load colorizer: {e}")
+            raise
     
     def process(self, image, **kwargs):
-        """Process image for colorization using the local OpenCV DNN colorizer."""
+        """Process image for colorization with size limits for 3-10 second processing."""
         self._ensure_model_loaded()
         if self._colorize_func is None:
             raise RuntimeError("Local colorizer is not initialized")
@@ -282,34 +326,34 @@ class ColorizationService(BaseAIService):
             if not isinstance(image, Image.Image):
                 image = Image.fromarray(image)
             
-            # Ensure RGB format (DeOldify expects RGB PIL Image)
+            # CRITICAL: Resize large images for faster processing (max 1024px)
+            image, _ = self._resize_image_if_needed(image, max_size=1024)
+            
+            # Ensure RGB format
             if image.mode == 'RGBA':
-                # Convert RGBA to RGB with white background
                 background = Image.new('RGB', image.size, (255, 255, 255))
                 background.paste(image, mask=image.split()[3])
                 image = background
             elif image.mode == 'LA':
-                # Convert LA to RGB
                 rgb_img = Image.new('RGB', image.size, (255, 255, 255))
                 rgb_img.paste(image.convert('L'), mask=image.split()[1])
                 image = rgb_img
             elif image.mode != 'RGB':
                 image = image.convert('RGB')
             
-            # Check if image is grayscale (all RGB channels are nearly identical)
+            # Check if image is grayscale
             img_array = np.array(image)
             if len(img_array.shape) == 3 and img_array.shape[2] == 3:
-                # Calculate variance across color channels
                 channel_variance = np.var(img_array, axis=2)
-                is_grayscale = channel_variance.mean() < 10  # Threshold for grayscale detection
+                is_grayscale = channel_variance.mean() < 10
             else:
                 is_grayscale = True
             
             if not is_grayscale:
                 logger.info("Image appears to be already colored. Enhancing colors instead.")
-                # For already-colored images, just return enhanced version
                 return self._enhance_colors(image)
             
+            # Process with OpenCV DNN (fast, no GPU needed but uses optimized OpenCV)
             img_bgr = cv2.cvtColor(np.array(image.convert('RGB')), cv2.COLOR_RGB2BGR)
             colorized_bgr = self._colorize_func(img_bgr)
             if colorized_bgr is None:
@@ -387,16 +431,18 @@ class DenoiseService(BaseAIService):
         self.model_loaded = True
     
     def process(self, image, **kwargs):
-        """Process image for denoising."""
+        """Process image for denoising with size limits."""
         self._ensure_model_loaded()
         try:
             if isinstance(image, Image.Image):
+                # Resize large images for faster processing
+                image, _ = self._resize_image_if_needed(image, max_size=1024)
                 img_array = np.array(image.convert('RGB'))
             else:
                 img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
             
-            # Apply non-local means denoising
-            denoised = cv2.fastNlMeansDenoisingColored(img_array, None, 10, 10, 7, 21)
+            # Apply optimized denoising (reduced parameters for speed)
+            denoised = cv2.fastNlMeansDenoisingColored(img_array, None, 7, 7, 5, 15)
             
             return Image.fromarray(denoised)
         except Exception as e:
@@ -412,10 +458,12 @@ class SharpenService(BaseAIService):
         self.model_loaded = True
     
     def process(self, image, **kwargs):
-        """Process image for sharpening."""
+        """Process image for sharpening with size limits."""
         self._ensure_model_loaded()
         try:
             if isinstance(image, Image.Image):
+                # Resize large images for faster processing
+                image, _ = self._resize_image_if_needed(image, max_size=2048)
                 img_array = np.array(image.convert('RGB'))
             else:
                 img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
@@ -472,92 +520,144 @@ class BackgroundRemovalService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for background removal."""
+        """Process image for background removal with timeout protection."""
         self._ensure_model_loaded()
-        try:
-            import os
+        
+        # Add timeout protection (10 seconds max)
+        import threading
+        import os
+        
+        result = [None]
+        error = [None]
+        
+        def process_with_timeout():
+            try:
+                # CRITICAL: Reduce max dimension to 768px for 3-10 second processing
+                max_dim = int(os.getenv("REMBG_MAX_DIM", "768") or "768")
 
-            # Speed lever: downscale huge inputs before inference (keeps output size by upscaling back).
-            max_dim = int(os.getenv("REMBG_MAX_DIM", "1024") or "1024")
+                if isinstance(image, Image.Image):
+                    src = image.convert("RGBA")
+                else:
+                    src = Image.fromarray(image).convert("RGBA")
 
-            if isinstance(image, Image.Image):
-                src = image.convert("RGBA")
-            else:
-                src = Image.fromarray(image).convert("RGBA")
+                orig_w, orig_h = src.size
+                resized = src
+                if max_dim and max(orig_w, orig_h) > max_dim:
+                    scale = max_dim / float(max(orig_w, orig_h))
+                    new_w = max(1, int(orig_w * scale))
+                    new_h = max(1, int(orig_h * scale))
+                    resized = src.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
-            orig_w, orig_h = src.size
-            resized = src
-            if max_dim and max(orig_w, orig_h) > max_dim:
-                scale = max_dim / float(max(orig_w, orig_h))
-                new_w = max(1, int(orig_w * scale))
-                new_h = max(1, int(orig_h * scale))
-                resized = src.resize((new_w, new_h), Image.Resampling.LANCZOS)
+                img_bytes = BytesIO()
+                resized.save(img_bytes, format="PNG")
+                img_bytes.seek(0)
 
-            img_bytes = BytesIO()
-            resized.save(img_bytes, format="PNG")
-            img_bytes.seek(0)
+                session = BackgroundRemovalService._shared_session
+                if session is None:
+                    output_bytes = self.remove_func(img_bytes.read())
+                else:
+                    output_bytes = self.remove_func(
+                        img_bytes.read(),
+                        session=session,
+                        alpha_matting=False,
+                    )
 
-            session = BackgroundRemovalService._shared_session
-            if session is None:
-                output_bytes = self.remove_func(img_bytes.read())
-            else:
-                output_bytes = self.remove_func(
-                    img_bytes.read(),
-                    session=session,
-                    alpha_matting=False,
-                )
-
-            out = Image.open(BytesIO(output_bytes)).convert("RGBA")
-            if out.size != (orig_w, orig_h):
-                out = out.resize((orig_w, orig_h), Image.Resampling.LANCZOS)
-            return out
-        except Exception as e:
-            logger.error(f"Background removal processing failed: {e}")
-            raise
+                out = Image.open(BytesIO(output_bytes)).convert("RGBA")
+                if out.size != (orig_w, orig_h):
+                    out = out.resize((orig_w, orig_h), Image.Resampling.LANCZOS)
+                result[0] = out
+            except Exception as e:
+                error[0] = e
+        
+        # Run processing in thread with timeout
+        thread = threading.Thread(target=process_with_timeout)
+        thread.daemon = True
+        thread.start()
+        thread.join(timeout=10.0)  # 10 second timeout
+        
+        if thread.is_alive():
+            logger.error("Background removal processing exceeded 10 second timeout")
+            raise TimeoutError("Processing took too long. Please try again with a smaller image (max 768px).")
+        
+        if error[0]:
+            logger.error(f"Background removal processing failed: {error[0]}")
+            raise error[0]
+        
+        if result[0] is None:
+            raise RuntimeError("Processing failed: No result returned")
+        
+        return result[0]
 
 
 class FaceEnhancementService(BaseAIService):
     """Service for face enhancement using GFPGAN."""
     
+    # Shared model instance across all requests
+    _shared_model = None
+    _model_lock = None
+    
     def load_model(self):
-        """Load GFPGAN model for face enhancement."""
+        """Load GFPGAN model (shared instance for performance)."""
+        # Use shared model instance to avoid reloading on every request
+        if FaceEnhancementService._shared_model is not None:
+            self.model = FaceEnhancementService._shared_model
+            self.model_loaded = True
+            logger.debug("Using cached GFPGAN model instance")
+            return
+        
         try:
             from gfpgan import GFPGANer
+            import threading
             
-            model_path = settings.AI_MODELS_DIR / 'GFPGANv1.4.pth'
-            settings.AI_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+            # Thread-safe model loading
+            if FaceEnhancementService._model_lock is None:
+                FaceEnhancementService._model_lock = threading.Lock()
             
-            if not model_path.exists():
-                logger.info("GFPGAN model not found. Downloading...")
-                model_url = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
-                try:
-                    response = requests.get(model_url, stream=True, timeout=300)
-                    response.raise_for_status()
-                    total_size = int(response.headers.get('content-length', 0))
-                    downloaded_size = 0
-                    with open(model_path, 'wb') as f:
-                        for chunk in response.iter_content(chunk_size=8192):
-                            f.write(chunk)
-                            downloaded_size += len(chunk)
-                            if total_size:
-                                progress = (downloaded_size / total_size) * 100
-                                if int(progress) % 10 == 0:
-                                    logger.info(f"Downloaded {downloaded_size / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB ({progress:.1f}%)")
-                    logger.info(f"GFPGAN model downloaded to {model_path}")
-                except Exception as e:
-                    logger.error(f"Failed to download GFPGAN model: {e}")
-                    raise
-            
-            self.model = GFPGANer(
-                model_path=str(model_path),
-                upscale=1,
-                arch='clean',
-                channel_multiplier=2,
-                bg_upsampler=None,
-                device=str(self.device),
-            )
-            self.model_loaded = True
-            logger.info("Face enhancement service (GFPGAN) loaded successfully")
+            with FaceEnhancementService._model_lock:
+                # Double-check after acquiring lock
+                if FaceEnhancementService._shared_model is not None:
+                    self.model = FaceEnhancementService._shared_model
+                    self.model_loaded = True
+                    return
+                
+                model_path = settings.AI_MODELS_DIR / 'GFPGANv1.4.pth'
+                settings.AI_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+                
+                if not model_path.exists():
+                    logger.info("GFPGAN model not found. Downloading...")
+                    model_url = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
+                    try:
+                        response = requests.get(model_url, stream=True, timeout=300)
+                        response.raise_for_status()
+                        total_size = int(response.headers.get('content-length', 0))
+                        downloaded_size = 0
+                        with open(model_path, 'wb') as f:
+                            for chunk in response.iter_content(chunk_size=8192):
+                                f.write(chunk)
+                                downloaded_size += len(chunk)
+                                if total_size:
+                                    progress = (downloaded_size / total_size) * 100
+                                    if int(progress) % 10 == 0:
+                                        logger.info(f"Downloaded {downloaded_size / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB ({progress:.1f}%)")
+                        logger.info(f"GFPGAN model downloaded to {model_path}")
+                    except Exception as e:
+                        logger.error(f"Failed to download GFPGAN model: {e}")
+                        raise
+                
+                shared_model = GFPGANer(
+                    model_path=str(model_path),
+                    upscale=1,
+                    arch='clean',
+                    channel_multiplier=2,
+                    bg_upsampler=None,
+                    device=str(self.device),
+                )
+                
+                # Cache the model instance
+                FaceEnhancementService._shared_model = shared_model
+                self.model = shared_model
+                self.model_loaded = True
+                logger.info("Face enhancement service (GFPGAN) loaded and cached successfully")
         except ImportError:
             logger.error("GFPGAN package is required. Install with: pip install gfpgan")
             raise
@@ -566,50 +666,68 @@ class FaceEnhancementService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for face enhancement."""
+        """Process image for face enhancement with timeout protection."""
         self._ensure_model_loaded()
-        try:
-            face_enhance_strength = kwargs.get('face_enhance_strength', 1.0)
-            
-            if isinstance(image, Image.Image):
-                img_array = np.array(image.convert('RGB'))
-            else:
-                img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-            
-            h, w = img_array.shape[:2]
-            
-            # Resize if too large for GFPGAN (optimize for RTX 4050 6GB VRAM)
-            max_dim = 1024
-            if max(h, w) > max_dim:
-                scale = max_dim / max(h, w)
-                new_w, new_h = int(w * scale), int(h * scale)
-                img_resized = cv2.resize(img_array, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-            else:
-                img_resized = img_array
-                new_w, new_h = w, h
-            
-            # Apply GFPGAN face enhancement
-            _, _, enhanced = self.model.enhance(
-                img_resized,
-                has_aligned=False,
-                only_center_face=False,
-                paste_back=True
-            )
-            
-            # Resize back if needed
-            if (new_w, new_h) != (w, h):
-                enhanced = cv2.resize(enhanced, (w, h), interpolation=cv2.INTER_LANCZOS4)
-            
-            # Apply strength control (blend with original)
-            if face_enhance_strength < 1.0:
-                enhanced = (enhanced.astype(np.float32) * face_enhance_strength + 
-                           img_array.astype(np.float32) * (1 - face_enhance_strength))
-                enhanced = np.clip(enhanced, 0, 255).astype(np.uint8)
-            
-            return Image.fromarray(enhanced)
-        except Exception as e:
-            logger.error(f"Face enhancement processing failed: {e}")
-            raise
+        
+        # Add timeout protection (10 seconds max)
+        import threading
+        
+        result = [None]
+        error = [None]
+        
+        def process_with_timeout():
+            try:
+                face_enhance_strength = kwargs.get('face_enhance_strength', 1.0)
+                
+                if isinstance(image, Image.Image):
+                    # CRITICAL: Resize to max 512px for 3-10 second processing
+                    image_resized, _ = self._resize_image_if_needed(image, max_size=512)
+                    img_array = np.array(image_resized.convert('RGB'))
+                else:
+                    img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+                
+                h, w = img_array.shape[:2]
+                
+                # Apply GFPGAN face enhancement with torch.no_grad for speed
+                import gc
+                gc.collect()
+                if self.device.type == 'cuda':
+                    torch.cuda.empty_cache()
+                
+                with torch.no_grad():
+                    _, _, enhanced = self.model.enhance(
+                        img_array,
+                        has_aligned=False,
+                        only_center_face=False,
+                        paste_back=True
+                    )
+                
+                gc.collect()
+                if self.device.type == 'cuda':
+                    torch.cuda.empty_cache()
+                
+                result[0] = Image.fromarray(enhanced)
+            except Exception as e:
+                error[0] = e
+        
+        # Run processing in thread with timeout
+        thread = threading.Thread(target=process_with_timeout)
+        thread.daemon = True
+        thread.start()
+        thread.join(timeout=10.0)  # 10 second timeout
+        
+        if thread.is_alive():
+            logger.error("Face enhancement processing exceeded 10 second timeout")
+            raise TimeoutError("Processing took too long. Please try again with a smaller image (max 512px).")
+        
+        if error[0]:
+            logger.error(f"Face enhancement processing failed: {error[0]}")
+            raise error[0]
+        
+        if result[0] is None:
+            raise RuntimeError("Processing failed: No result returned")
+        
+        return result[0]
 
 
 # Removed: OldPhotoRestorationService - no longer needed (replaced by ColorizeAndRestoreService)

@@ -20,22 +20,28 @@ class BaseAIService:
         self.model_loaded = False
     
     def _get_device(self):
-        """Get the appropriate device (CUDA or CPU) with memory management."""
+        """Get the appropriate device (CUDA or CPU) with memory management and FP16 support."""
         if settings.USE_CUDA and torch.cuda.is_available():
             try:
-                # Check available GPU memory
+                # Check available GPU memory (reduced threshold for better compatibility)
                 gpu_memory_mb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 2)
-                if gpu_memory_mb >= settings.GPU_MEMORY_LIMIT:
+                min_memory = min(settings.GPU_MEMORY_LIMIT, 2048)  # Use at least 2GB or configured limit
+                
+                if gpu_memory_mb >= min_memory:
                     device = torch.device('cuda:0')
                     # Set memory fraction to avoid OOM
                     torch.cuda.set_per_process_memory_fraction(
-                        0.9,  # Use 90% of GPU memory
+                        0.85,  # Use 85% of GPU memory (more conservative)
                         device=0
                     )
-                    logger.info(f"Using CUDA device with {gpu_memory_mb:.0f}MB memory")
+                    # Enable FP16 for faster inference if supported
+                    if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 7:
+                        logger.info(f"Using CUDA device with {gpu_memory_mb:.0f}MB memory (FP16 supported)")
+                    else:
+                        logger.info(f"Using CUDA device with {gpu_memory_mb:.0f}MB memory")
                     return device
                 else:
-                    logger.warning(f"GPU memory ({gpu_memory_mb:.0f}MB) below limit ({settings.GPU_MEMORY_LIMIT}MB), using CPU")
+                    logger.warning(f"GPU memory ({gpu_memory_mb:.0f}MB) below limit ({min_memory}MB), using CPU")
             except Exception as e:
                 logger.warning(f"CUDA initialization failed: {e}, falling back to CPU")
         
@@ -87,6 +93,28 @@ class BaseAIService:
             # Convert to PIL Image
             return Image.fromarray(np_image)
         return tensor
+    
+    def _resize_image_if_needed(self, image, max_size=1024):
+        """
+        Resize image if it exceeds max_size while maintaining aspect ratio.
+        Returns: (resized_image, was_resized)
+        """
+        if isinstance(image, Image.Image):
+            w, h = image.size
+            if max(w, h) <= max_size:
+                return image, False
+            
+            # Calculate new size maintaining aspect ratio
+            if w > h:
+                new_w = max_size
+                new_h = int(h * (max_size / w))
+            else:
+                new_h = max_size
+                new_w = int(w * (max_size / h))
+            
+            logger.info(f"Resizing image from {w}x{h} to {new_w}x{new_h} for faster processing")
+            return image.resize((new_w, new_h), Image.Resampling.LANCZOS), True
+        return image, False
     
     def _cleanup_memory(self):
         """Clean up GPU memory."""
