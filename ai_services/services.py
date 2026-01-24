@@ -624,15 +624,27 @@ class FaceEnhancementService(BaseAIService):
                 self.model = shared_model
                 self.model_loaded = True
                 logger.info("Face enhancement service (GFPGAN) loaded and cached successfully")
-        except ImportError:
-            logger.error("GFPGAN package is required. Install with: pip install gfpgan")
-            raise
+        except ImportError as e:
+            logger.warning(f"GFPGAN package not available. Face enhancement will be disabled. Error: {e}")
+            logger.warning("To enable face enhancement, install: pip install gfpgan basicsr")
+            # Don't raise - allow app to continue without face enhancement
+            self.model_loaded = False
+            return
         except Exception as e:
-            logger.error(f"Failed to load GFPGAN model: {e}")
-            raise
+            logger.warning(f"Failed to load GFPGAN model. Face enhancement will be disabled. Error: {e}")
+            # Don't raise - allow app to continue without face enhancement
+            self.model_loaded = False
+            return
     
     def process(self, image, **kwargs):
         """Process image for face enhancement with smart optimization."""
+        # Check if model is available before processing
+        if not self.model_loaded or self.model is None:
+            raise RuntimeError(
+                "Face enhancement is not available. "
+                "GFPGAN package or required dependencies may not be installed. "
+                "Install with: pip install gfpgan basicsr"
+            )
         self._ensure_model_loaded()
         
         try:
