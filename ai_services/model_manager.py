@@ -89,7 +89,7 @@ def preload_all_models():
                 from .services import FaceEnhancementService
                 service = FaceEnhancementService()
                 service.load_model()
-                _model_cache['face_enhancement'] = service
+                _model_cache['face_enhance'] = service
                 logger.info("✅ Face Enhancement model preloaded")
             except Exception as e:
                 logger.warning(f"⚠️  Face Enhancement model preload failed: {e}")
