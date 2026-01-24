@@ -211,8 +211,8 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
-CELERY_TASK_TIME_LIMIT = 10  # 10 seconds hard limit (matches timeout requirement)
-CELERY_TASK_SOFT_TIME_LIMIT = 9  # 9 seconds soft limit (warns 1 second before hard limit)
+CELERY_TASK_TIME_LIMIT = 15  # 15 seconds hard limit (allows for larger images)
+CELERY_TASK_SOFT_TIME_LIMIT = 12  # 12 seconds soft limit (graceful warning, not rejection)
 CELERY_WORKER_MAX_TASKS_PER_CHILD = 10  # Allow multiple tasks before restart (models are cached)
 CELERY_TASK_REJECT_ON_WORKER_LOST = True  # Reject tasks if worker dies
 

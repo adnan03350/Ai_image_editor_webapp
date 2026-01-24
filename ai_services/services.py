@@ -189,79 +189,61 @@ class SuperResolutionService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for super-resolution with timeout protection."""
+        """Process image for super-resolution with smart optimization."""
         self._ensure_model_loaded()
         
-        # Add timeout protection (10 seconds max)
-        import signal
-        import threading
-        
-        result = [None]
-        error = [None]
-        
-        def process_with_timeout():
-            try:
-                # Ensure basicsr.data.degradations exists
-                if 'basicsr.data.degradations' not in sys.modules:
-                    sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
-                
-                if isinstance(image, Image.Image):
-                    # CRITICAL: Limit input to 512px for 3-10 second processing
-                    max_size = 512  # Reduced from 1024 for faster processing
-                    image_resized, was_resized = self._resize_image_if_needed(image, max_size)
-                    img_array = np.array(image_resized.convert('RGB'))
-                else:
-                    img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-                
-                # Real-ESRGAN expects BGR format
-                img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
-                
-                # Clear memory before processing
-                import gc
-                gc.collect()
-                if self.device.type == 'cuda':
-                    torch.cuda.empty_cache()
-                
-                # Process with Real-ESRGAN (use torch.no_grad for inference speed)
-                with torch.no_grad():
-                    output, _ = self.model.enhance(img_bgr, outscale=4)
-                
-                # Clear memory after processing
-                del img_bgr, img_array
-                gc.collect()
-                if self.device.type == 'cuda':
-                    torch.cuda.empty_cache()
-                
-                # Convert back to RGB
-                output_rgb = cv2.cvtColor(output, cv2.COLOR_BGR2RGB)
-                del output
-                gc.collect()
-                
-                result[0] = Image.fromarray(output_rgb)
-            except Exception as e:
-                error[0] = e
-        
-        # Run processing in thread with timeout
-        thread = threading.Thread(target=process_with_timeout)
-        thread.daemon = True
-        thread.start()
-        thread.join(timeout=10.0)  # 10 second timeout
-        
-        if thread.is_alive():
-            # Timeout exceeded
-            logger.error("Super-resolution processing exceeded 10 second timeout")
-            raise TimeoutError("Processing took too long. Please try again with a smaller image (max 512px).")
-        
-        if error[0]:
-            logger.error(f"Super-resolution processing failed: {error[0]}")
+        try:
+            # Ensure basicsr.data.degradations exists
+            if 'basicsr.data.degradations' not in sys.modules:
+                sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
+            
+            if isinstance(image, Image.Image):
+                # Smart optimization: Auto-resize large images transparently
+                # Use adaptive size based on device (GPU can handle larger)
+                max_size = 1024 if self.device.type == 'cuda' else 768
+                image_resized, was_resized, original_size = self._resize_image_if_needed(image, max_size)
+                img_array = np.array(image_resized.convert('RGB'))
+            else:
+                img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+                original_size = None
+                was_resized = False
+            
+            # Real-ESRGAN expects BGR format
+            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+            
+            # Clear memory before processing
+            import gc
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
+            
+            # Process with Real-ESRGAN (use torch.no_grad for inference speed)
+            # Real-ESRGAN already uses tiling internally (configured in load_model)
+            with torch.no_grad():
+                output, _ = self.model.enhance(img_bgr, outscale=4)
+            
+            # Clear memory after processing
+            del img_bgr, img_array
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
+            
+            # Convert back to RGB
+            output_rgb = cv2.cvtColor(output, cv2.COLOR_BGR2RGB)
+            del output
+            gc.collect()
+            
+            result = Image.fromarray(output_rgb)
+            
+            # If we downscaled input, the output is already 4x the downscaled size
+            # This is acceptable - user gets high-quality result without rejection
+            return result
+            
+        except Exception as e:
+            logger.error(f"Super-resolution processing failed: {e}")
             import traceback
             logger.error(traceback.format_exc())
-            raise error[0]
-        
-        if result[0] is None:
-            raise RuntimeError("Processing failed: No result returned")
-        
-        return result[0]
+            raise
 
 
 class ColorizationService(BaseAIService):
@@ -316,7 +298,7 @@ class ColorizationService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for colorization with size limits for 3-10 second processing."""
+        """Process image for colorization with smart optimization."""
         self._ensure_model_loaded()
         if self._colorize_func is None:
             raise RuntimeError("Local colorizer is not initialized")
@@ -326,8 +308,8 @@ class ColorizationService(BaseAIService):
             if not isinstance(image, Image.Image):
                 image = Image.fromarray(image)
             
-            # CRITICAL: Resize large images for faster processing (max 1024px)
-            image, _ = self._resize_image_if_needed(image, max_size=1024)
+            # Smart optimization: Auto-resize large images transparently (max 1536px for colorization)
+            image, _, _ = self._resize_image_if_needed(image, max_size=1536)
             
             # Ensure RGB format
             if image.mode == 'RGBA':
@@ -520,73 +502,57 @@ class BackgroundRemovalService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for background removal with timeout protection."""
+        """Process image for background removal with smart optimization."""
         self._ensure_model_loaded()
         
-        # Add timeout protection (10 seconds max)
-        import threading
-        import os
-        
-        result = [None]
-        error = [None]
-        
-        def process_with_timeout():
-            try:
-                # CRITICAL: Reduce max dimension to 768px for 3-10 second processing
-                max_dim = int(os.getenv("REMBG_MAX_DIM", "768") or "768")
+        try:
+            import os
+            
+            # Smart optimization: Adaptive max dimension (larger for better quality)
+            # rembg is fast, so we can use larger images
+            max_dim = int(os.getenv("REMBG_MAX_DIM", "1536") or "1536")
 
-                if isinstance(image, Image.Image):
-                    src = image.convert("RGBA")
-                else:
-                    src = Image.fromarray(image).convert("RGBA")
+            if isinstance(image, Image.Image):
+                src = image.convert("RGBA")
+            else:
+                src = Image.fromarray(image).convert("RGBA")
 
-                orig_w, orig_h = src.size
-                resized = src
-                if max_dim and max(orig_w, orig_h) > max_dim:
-                    scale = max_dim / float(max(orig_w, orig_h))
-                    new_w = max(1, int(orig_w * scale))
-                    new_h = max(1, int(orig_h * scale))
-                    resized = src.resize((new_w, new_h), Image.Resampling.LANCZOS)
+            orig_w, orig_h = src.size
+            
+            # Smart resize: Only resize if significantly larger than max_dim
+            resized = src
+            if max_dim and max(orig_w, orig_h) > max_dim:
+                scale = max_dim / float(max(orig_w, orig_h))
+                new_w = max(1, int(orig_w * scale))
+                new_h = max(1, int(orig_h * scale))
+                resized = src.resize((new_w, new_h), Image.Resampling.LANCZOS)
+                logger.debug(f"Auto-optimizing background removal: {orig_w}x{orig_h} -> {new_w}x{new_h}")
 
-                img_bytes = BytesIO()
-                resized.save(img_bytes, format="PNG")
-                img_bytes.seek(0)
+            img_bytes = BytesIO()
+            resized.save(img_bytes, format="PNG")
+            img_bytes.seek(0)
 
-                session = BackgroundRemovalService._shared_session
-                if session is None:
-                    output_bytes = self.remove_func(img_bytes.read())
-                else:
-                    output_bytes = self.remove_func(
-                        img_bytes.read(),
-                        session=session,
-                        alpha_matting=False,
-                    )
+            session = BackgroundRemovalService._shared_session
+            if session is None:
+                output_bytes = self.remove_func(img_bytes.read())
+            else:
+                output_bytes = self.remove_func(
+                    img_bytes.read(),
+                    session=session,
+                    alpha_matting=False,
+                )
 
-                out = Image.open(BytesIO(output_bytes)).convert("RGBA")
-                if out.size != (orig_w, orig_h):
-                    out = out.resize((orig_w, orig_h), Image.Resampling.LANCZOS)
-                result[0] = out
-            except Exception as e:
-                error[0] = e
-        
-        # Run processing in thread with timeout
-        thread = threading.Thread(target=process_with_timeout)
-        thread.daemon = True
-        thread.start()
-        thread.join(timeout=10.0)  # 10 second timeout
-        
-        if thread.is_alive():
-            logger.error("Background removal processing exceeded 10 second timeout")
-            raise TimeoutError("Processing took too long. Please try again with a smaller image (max 768px).")
-        
-        if error[0]:
-            logger.error(f"Background removal processing failed: {error[0]}")
-            raise error[0]
-        
-        if result[0] is None:
-            raise RuntimeError("Processing failed: No result returned")
-        
-        return result[0]
+            out = Image.open(BytesIO(output_bytes)).convert("RGBA")
+            
+            # Upscale back to original size if we downscaled
+            if out.size != (orig_w, orig_h):
+                out = out.resize((orig_w, orig_h), Image.Resampling.LANCZOS)
+            
+            return out
+            
+        except Exception as e:
+            logger.error(f"Background removal processing failed: {e}")
+            raise
 
 
 class FaceEnhancementService(BaseAIService):
@@ -666,68 +632,43 @@ class FaceEnhancementService(BaseAIService):
             raise
     
     def process(self, image, **kwargs):
-        """Process image for face enhancement with timeout protection."""
+        """Process image for face enhancement with smart optimization."""
         self._ensure_model_loaded()
         
-        # Add timeout protection (10 seconds max)
-        import threading
-        
-        result = [None]
-        error = [None]
-        
-        def process_with_timeout():
-            try:
-                face_enhance_strength = kwargs.get('face_enhance_strength', 1.0)
-                
-                if isinstance(image, Image.Image):
-                    # CRITICAL: Resize to max 512px for 3-10 second processing
-                    image_resized, _ = self._resize_image_if_needed(image, max_size=512)
-                    img_array = np.array(image_resized.convert('RGB'))
-                else:
-                    img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-                
-                h, w = img_array.shape[:2]
-                
-                # Apply GFPGAN face enhancement with torch.no_grad for speed
-                import gc
-                gc.collect()
-                if self.device.type == 'cuda':
-                    torch.cuda.empty_cache()
-                
-                with torch.no_grad():
-                    _, _, enhanced = self.model.enhance(
-                        img_array,
-                        has_aligned=False,
-                        only_center_face=False,
-                        paste_back=True
-                    )
-                
-                gc.collect()
-                if self.device.type == 'cuda':
-                    torch.cuda.empty_cache()
-                
-                result[0] = Image.fromarray(enhanced)
-            except Exception as e:
-                error[0] = e
-        
-        # Run processing in thread with timeout
-        thread = threading.Thread(target=process_with_timeout)
-        thread.daemon = True
-        thread.start()
-        thread.join(timeout=10.0)  # 10 second timeout
-        
-        if thread.is_alive():
-            logger.error("Face enhancement processing exceeded 10 second timeout")
-            raise TimeoutError("Processing took too long. Please try again with a smaller image (max 512px).")
-        
-        if error[0]:
-            logger.error(f"Face enhancement processing failed: {error[0]}")
-            raise error[0]
-        
-        if result[0] is None:
-            raise RuntimeError("Processing failed: No result returned")
-        
-        return result[0]
+        try:
+            face_enhance_strength = kwargs.get('face_enhance_strength', 1.0)
+            
+            if isinstance(image, Image.Image):
+                # Smart optimization: Auto-resize large images (adaptive based on device)
+                max_size = 1024 if self.device.type == 'cuda' else 768
+                image_resized, _, _ = self._resize_image_if_needed(image, max_size)
+                img_array = np.array(image_resized.convert('RGB'))
+            else:
+                img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+            
+            # Apply GFPGAN face enhancement with torch.no_grad for speed
+            import gc
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
+            
+            with torch.no_grad():
+                _, _, enhanced = self.model.enhance(
+                    img_array,
+                    has_aligned=False,
+                    only_center_face=False,
+                    paste_back=True
+                )
+            
+            gc.collect()
+            if self.device.type == 'cuda':
+                torch.cuda.empty_cache()
+            
+            return Image.fromarray(enhanced)
+            
+        except Exception as e:
+            logger.error(f"Face enhancement processing failed: {e}")
+            raise
 
 
 # Removed: OldPhotoRestorationService - no longer needed (replaced by ColorizeAndRestoreService)

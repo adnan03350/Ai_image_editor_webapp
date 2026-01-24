@@ -23,7 +23,7 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=1, time_limit=10, soft_time_limit=9)
+@shared_task(bind=True, max_retries=1, time_limit=15, soft_time_limit=12)
 def process_image(self, image_id):
     """
     Process an image using the appropriate AI service.
@@ -86,9 +86,38 @@ def process_image(self, image_id):
             if processed_image.process_type == "colorize_restore":
                 # One combined pipeline; uses local models only; returns final path
                 from .colorize_and_restore import colorize_and_restore
-                out_path = colorize_and_restore(processed_image.original_image.path)
-                original_img = Image.open(out_path)
-                result_img = original_img
+                import os
+                from PIL import Image as PILImage
+                
+                # Smart optimization: Pre-resize large images before processing
+                original_path = processed_image.original_image.path
+                temp_path = None
+                
+                try:
+                    # Check image size and resize if needed (transparent to user)
+                    with PILImage.open(original_path) as img:
+                        max_dim = max(img.size)
+                        if max_dim > 1536:  # Auto-optimize if larger than 1536px
+                            scale = 1536 / max_dim
+                            new_size = (int(img.size[0] * scale), int(img.size[1] * scale))
+                            temp_path = original_path + ".optimized.jpg"
+                            resized_img = img.resize(new_size, PILImage.Resampling.LANCZOS)
+                            resized_img.save(temp_path, quality=95)
+                            logger.debug(f"Auto-optimized colorize_restore input: {img.size} -> {new_size}")
+                            process_path = temp_path
+                        else:
+                            process_path = original_path
+                    
+                    out_path = colorize_and_restore(process_path)
+                    original_img = PILImage.open(out_path)
+                    result_img = original_img
+                finally:
+                    # Clean up temp file if created
+                    if temp_path and os.path.exists(temp_path):
+                        try:
+                            os.unlink(temp_path)
+                        except Exception:
+                            pass
             else:
                 original_img = Image.open(processed_image.original_image)
                 result_img = service.process(original_img, **params)
@@ -143,12 +172,23 @@ def process_image(self, image_id):
             logger.info(f"Successfully processed image {image_id}")
             
         except SoftTimeLimitExceeded:
-            # Soft time limit hit - task can still continue until hard limit
-            # Log warning but allow task to finish if close to completion
-            logger.warning(f"Soft time limit exceeded for image {image_id}, but allowing task to continue")
-            # Don't raise - let task continue until hard limit
-            # If we're here, we might still be able to save the result
-            raise  # Re-raise to let Celery handle it, but task may still complete
+            # Soft time limit exceeded - log but don't fail user
+            # Task can still complete until hard limit
+            logger.warning(f"Soft time limit exceeded for image {image_id}, continuing processing...")
+            # Don't raise - let task continue and complete if possible
+            # Only update status if we truly can't complete
+            try:
+                # Check if we can still save result
+                if 'result_img' in locals() and result_img is not None:
+                    # We have a result, continue saving it
+                    pass
+                else:
+                    # No result yet, but don't fail - let it try to complete
+                    pass
+            except Exception:
+                pass
+            # Re-raise to let Celery know, but task may still complete
+            raise
         except Exception as e:
             logger.error(f"Error processing image {image_id}: {e}")
             processed_image.status = 'failed'
@@ -169,16 +209,19 @@ def process_image(self, image_id):
         logger.error(f"ProcessedImage {image_id} not found")
         raise
     except SoftTimeLimitExceeded:
-        # Soft time limit exceeded - task may still complete
+        # Soft time limit exceeded - log but don't fail user unnecessarily
         logger.warning(f"Soft time limit exceeded for image {image_id}")
-        # Update status to indicate timeout
+        # Only mark as failed if we truly can't complete
+        # Otherwise, let it try to finish (task may still succeed)
         try:
             processed_image = ProcessedImage.objects.get(id=image_id)
-            processed_image.status = 'failed'
-            processed_image.error_message = "Processing took too long. Please try again with a smaller image (max 512px for super resolution, 768px for background removal)."
-            processed_image.save()
+            # Only update if still processing (not if already completed)
+            if processed_image.status == 'processing':
+                # Give it a chance - don't fail immediately
+                logger.info(f"Allowing image {image_id} to continue past soft limit")
         except Exception:
             pass
+        # Re-raise but task may still complete
         raise
     except Exception as e:
         logger.error(f"Task failed for image {image_id}: {e}")

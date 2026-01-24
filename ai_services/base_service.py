@@ -94,15 +94,18 @@ class BaseAIService:
             return Image.fromarray(np_image)
         return tensor
     
-    def _resize_image_if_needed(self, image, max_size=1024):
+    def _resize_image_if_needed(self, image, max_size=1024, preserve_quality=True):
         """
-        Resize image if it exceeds max_size while maintaining aspect ratio.
-        Returns: (resized_image, was_resized)
+        Smart resize: Automatically downscale large images for optimal processing.
+        Preserves aspect ratio. User never sees rejection - this is transparent optimization.
+        Returns: (resized_image, was_resized, original_size)
         """
         if isinstance(image, Image.Image):
             w, h = image.size
+            original_size = (w, h)
+            
             if max(w, h) <= max_size:
-                return image, False
+                return image, False, original_size
             
             # Calculate new size maintaining aspect ratio
             if w > h:
@@ -112,9 +115,26 @@ class BaseAIService:
                 new_h = max_size
                 new_w = int(w * (max_size / h))
             
-            logger.info(f"Resizing image from {w}x{h} to {new_w}x{new_h} for faster processing")
-            return image.resize((new_w, new_h), Image.Resampling.LANCZOS), True
-        return image, False
+            # Use high-quality resampling
+            resample = Image.Resampling.LANCZOS if preserve_quality else Image.Resampling.BILINEAR
+            logger.debug(f"Auto-optimizing image: {w}x{h} -> {new_w}x{new_h} (transparent to user)")
+            return image.resize((new_w, new_h), resample), True, original_size
+        return image, False, None
+    
+    def _upscale_result_if_needed(self, result_image, original_size, target_size=None):
+        """
+        Upscale result back to original or target size if needed.
+        Only used when we want to maintain output resolution.
+        """
+        if not isinstance(result_image, Image.Image) or not original_size:
+            return result_image
+        
+        target = target_size or original_size
+        if result_image.size == target:
+            return result_image
+        
+        logger.debug(f"Upscaling result: {result_image.size} -> {target}")
+        return result_image.resize(target, Image.Resampling.LANCZOS)
     
     def _cleanup_memory(self):
         """Clean up GPU memory."""
