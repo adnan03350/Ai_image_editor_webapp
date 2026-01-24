@@ -65,16 +65,6 @@ def preload_all_models():
             except Exception as e:
                 logger.warning(f"⚠️  Colorization model preload failed: {e}")
             
-            # Preload Background Removal model (already has shared session, just ensure it's loaded)
-            try:
-                from .services import BackgroundRemovalService
-                service = BackgroundRemovalService()
-                service.load_model()
-                _model_cache['remove_background'] = service
-                logger.info("✅ Background Removal model preloaded")
-            except Exception as e:
-                logger.warning(f"⚠️  Background Removal model preload failed: {e}")
-            
             # Preload Colorize & Restore models
             try:
                 from .colorize_and_restore import _load_models
