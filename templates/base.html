@@ -4,21 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
-    <link rel="shortcut icon" href="{% static 'favicon.svg' %}">
     <title>{% block title %}Colorify.pro - Professional AI-Powered Image Processing{% endblock %}</title>
-    
-    <!-- Google Analytics (GA4) - Add your Measurement ID from Google Analytics -->
-    {% if GOOGLE_ANALYTICS_ID %}
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ GOOGLE_ANALYTICS_ID }}"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', '{{ GOOGLE_ANALYTICS_ID }}');
-    </script>
-    {% endif %}
-    
     <!-- Preload critical CSS and fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -63,9 +49,35 @@
             box-sizing: border-box;
         }
         
-        body { 
+        html, body { 
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             overflow-x: hidden;
+            max-width: 100vw;
+        }
+        
+        /* Mobile-first responsive fixes */
+        @media (max-width: 640px) {
+            .container {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            
+            /* Ensure buttons are touch-friendly */
+            button, a[role="button"], .btn {
+                min-height: 44px;
+                min-width: 44px;
+            }
+            
+            /* Prevent text overflow */
+            h1, h2, h3, h4, h5, h6 {
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+            }
+            
+            /* Fix card spacing on mobile */
+            .glass-card {
+                margin-bottom: 1rem;
+            }
         }
         
         .bg-gradient-animated {

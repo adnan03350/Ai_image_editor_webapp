@@ -128,9 +128,9 @@
     </div>
     
     <!-- Dummy Preview Section -->
-    <div class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl">
-        <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4 sm:mb-6">Example Preview</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+    <div class="glass-card rounded-3xl p-10 shadow-2xl">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-6">Example Preview</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div class="space-y-4">
                 <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 flex items-center">
                     <i class="fas fa-image mr-2 text-indigo-500"></i>Input Example
@@ -158,11 +158,11 @@
 </div>
 
 <!-- Loading Overlay -->
-<div id="loading-overlay" class="hidden fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm z-50 flex items-center justify-center">
-    <div class="glass-card rounded-3xl p-12 shadow-2xl text-center max-w-md mx-4">
-        <div class="loader mx-auto mb-6"></div>
-        <h3 class="text-2xl font-bold mb-3 text-gradient">Processing...</h3>
-        <p class="text-gray-600 dark:text-gray-400">Please wait while we process your image</p>
+<div id="loading-overlay" class="hidden fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm z-50 flex items-center justify-center px-4">
+    <div class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-12 shadow-2xl text-center max-w-md w-full mx-4">
+        <div class="loader mx-auto mb-4 sm:mb-6"></div>
+        <h3 class="text-xl sm:text-2xl font-bold mb-2 sm:mb-3 text-gradient">Processing...</h3>
+        <p class="text-sm sm:text-base text-gray-600 dark:text-gray-400">Please wait while we process your image</p>
         <div class="mt-6 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
             <div id="loading-progress-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
         </div>
