@@ -23,11 +23,12 @@ from .services import (
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=1, time_limit=15, soft_time_limit=12)
+@shared_task(bind=True, max_retries=1, time_limit=60, soft_time_limit=50)
 def process_image(self, image_id):
     """
     Process an image using the appropriate AI service.
-    Hard timeout: 10 seconds, Soft timeout: 9 seconds.
+    Hard timeout: 60 seconds, Soft timeout: 50 seconds.
+    Extended timeouts for complex methods like colorize_restore and super_resolution.
     """
     from celery.exceptions import SoftTimeLimitExceeded
     
@@ -94,23 +95,33 @@ def process_image(self, image_id):
                 temp_path = None
                 
                 try:
-                    # Check image size and resize if needed (transparent to user)
+                    # colorize_and_restore now handles resizing internally, so we can pass original
+                    # But we still do a pre-check to avoid processing extremely large images
                     with PILImage.open(original_path) as img:
                         max_dim = max(img.size)
-                        if max_dim > 1536:  # Auto-optimize if larger than 1536px
-                            scale = 1536 / max_dim
+                        if max_dim > 2048:  # Pre-resize only if extremely large (>2048px)
+                            scale = 2048 / max_dim
                             new_size = (int(img.size[0] * scale), int(img.size[1] * scale))
                             temp_path = original_path + ".optimized.jpg"
                             resized_img = img.resize(new_size, PILImage.Resampling.LANCZOS)
                             resized_img.save(temp_path, quality=95)
-                            logger.debug(f"Auto-optimized colorize_restore input: {img.size} -> {new_size}")
+                            logger.info(f"Pre-optimized colorize_restore input: {img.size} -> {new_size}")
                             process_path = temp_path
                         else:
                             process_path = original_path
                     
+                    logger.info(f"Starting colorize_restore processing for image {image_id}")
                     out_path = colorize_and_restore(process_path)
+                    if not out_path or not os.path.exists(out_path):
+                        raise RuntimeError(f"colorize_and_restore returned invalid path: {out_path}")
                     original_img = PILImage.open(out_path)
                     result_img = original_img
+                    logger.info(f"Colorize_restore completed successfully for image {image_id}")
+                except Exception as e:
+                    logger.error(f"Colorize_restore failed for image {image_id}: {e}")
+                    import traceback
+                    logger.error(traceback.format_exc())
+                    raise RuntimeError(f"Colorize & Restore processing failed: {e}") from e
                 finally:
                     # Clean up temp file if created
                     if temp_path and os.path.exists(temp_path):

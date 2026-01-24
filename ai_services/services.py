@@ -199,8 +199,9 @@ class SuperResolutionService(BaseAIService):
             
             if isinstance(image, Image.Image):
                 # Smart optimization: Auto-resize large images transparently
-                # Use adaptive size based on device (GPU can handle larger)
-                max_size = 1024 if self.device.type == 'cuda' else 768
+                # Use adaptive size based on device (GPU can handle larger, CPU needs smaller for speed)
+                # Reduced CPU max_size from 768 to 512 for faster processing
+                max_size = 1024 if self.device.type == 'cuda' else 512
                 image_resized, was_resized, original_size = self._resize_image_if_needed(image, max_size)
                 img_array = np.array(image_resized.convert('RGB'))
             else:

@@ -558,43 +558,87 @@ def colorize_and_restore(image_path: str) -> str:
     3. Colorization
     Returns final image path
     """
+    import traceback
+    
     if not image_path or not os.path.isfile(image_path):
         raise FileNotFoundError(f"Input image_path not found: {image_path}")
 
     # Load models (fail fast if missing)
-    _load_models()
-
-    img = Image.open(image_path).convert("RGB")
     try:
+        _load_models()
+    except Exception as e:
+        logger.error(f"Failed to load models for colorize_restore: {e}")
+        logger.error(traceback.format_exc())
+        raise RuntimeError(f"Model loading failed: {e}") from e
+
+    img = None
+    try:
+        img = Image.open(image_path).convert("RGB")
+        
+        # Smart optimization: Auto-resize large images before processing
+        max_dim = max(img.size)
+        if max_dim > 1024:  # Resize if larger than 1024px for faster processing
+            scale = 1024 / max_dim
+            new_size = (int(img.size[0] * scale), int(img.size[1] * scale))
+            logger.info(f"Auto-optimizing colorize_restore input: {img.size} -> {new_size}")
+            img = img.resize(new_size, Image.Resampling.LANCZOS)
+        
         # STEP 1: scratches
-        scratched_array = _eraser.erase(img)
-        if scratched_array.dtype != np.uint8:
-            scratched_array = (scratched_array * 255).astype(np.uint8) if scratched_array.max() <= 1.0 else scratched_array.astype(np.uint8)
-        scratched = Image.fromarray(scratched_array, "RGB") if (len(scratched_array.shape) == 3 and scratched_array.shape[2] == 3) else Image.fromarray(scratched_array)
+        logger.info("STEP 1: Removing scratches...")
+        try:
+            scratched_array = _eraser.erase(img)
+            if scratched_array.dtype != np.uint8:
+                scratched_array = (scratched_array * 255).astype(np.uint8) if scratched_array.max() <= 1.0 else scratched_array.astype(np.uint8)
+            scratched = Image.fromarray(scratched_array, "RGB") if (len(scratched_array.shape) == 3 and scratched_array.shape[2] == 3) else Image.fromarray(scratched_array)
+            logger.info("STEP 1: Scratch removal completed")
+        except Exception as e:
+            logger.error(f"STEP 1 failed (scratch removal): {e}")
+            logger.error(traceback.format_exc())
+            raise RuntimeError(f"Scratch removal failed: {e}") from e
 
         # STEP 2: restoration/enhancement
+        logger.info("STEP 2: Restoring/enhancing image...")
         restored = scratched
         try:
             restored = _enhancer.enhance(scratched, upscale=1)
+            logger.info("STEP 2: Restoration completed")
         except Exception as e:
-            raise RuntimeError(f"Restoration failed: {e}") from e
+            logger.error(f"STEP 2 failed (restoration): {e}")
+            logger.error(traceback.format_exc())
+            # Continue with scratched image if restoration fails
+            logger.warning("Continuing with scratched image (restoration failed)")
+            restored = scratched
 
         # STEP 3: colorization
-        img_bgr = cv2.cvtColor(np.array(restored.convert("RGB")), cv2.COLOR_RGB2BGR)
-        if _colorizer is None:
-            raise RuntimeError("Colorizer model not loaded")
-        colorized_bgr = _colorizer(img_bgr)
-        if colorized_bgr is None or not isinstance(colorized_bgr, np.ndarray):
-            raise RuntimeError("Colorizer returned invalid output")
-        out_img = Image.fromarray(cv2.cvtColor(colorized_bgr, cv2.COLOR_BGR2RGB)).convert("RGB")
+        logger.info("STEP 3: Colorizing image...")
+        try:
+            img_bgr = cv2.cvtColor(np.array(restored.convert("RGB")), cv2.COLOR_RGB2BGR)
+            if _colorizer is None:
+                raise RuntimeError("Colorizer model not loaded")
+            colorized_bgr = _colorizer(img_bgr)
+            if colorized_bgr is None or not isinstance(colorized_bgr, np.ndarray):
+                raise RuntimeError("Colorizer returned invalid output")
+            out_img = Image.fromarray(cv2.cvtColor(colorized_bgr, cv2.COLOR_BGR2RGB)).convert("RGB")
+            logger.info("STEP 3: Colorization completed")
+        except Exception as e:
+            logger.error(f"STEP 3 failed (colorization): {e}")
+            logger.error(traceback.format_exc())
+            raise RuntimeError(f"Colorization failed: {e}") from e
 
+        # Save output
         out_dir = os.path.join(str(getattr(settings, "MEDIA_ROOT", "/app/media")), "tmp_colorize_restore")
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, f"colorize_restore_{uuid4().hex}.png")
         out_img.save(out_path, format="PNG", optimize=True)
+        logger.info(f"Colorize & Restore completed successfully: {out_path}")
         return out_path
+    except Exception as e:
+        logger.error(f"Unexpected error in colorize_and_restore: {e}")
+        logger.error(traceback.format_exc())
+        raise
     finally:
         try:
-            img.close()
+            if img is not None:
+                img.close()
         except Exception:
             pass
