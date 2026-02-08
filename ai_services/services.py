@@ -163,17 +163,19 @@ class SuperResolutionService(BaseAIService):
                     logger.info("Created basicsr.data.degradations in sys.modules during load_model")
                 
                 # Initialize RealESRGANer with the manually built model
-                # Use tiling for CPU to reduce memory usage (tile=512 for CPU/VPS, 0 for GPU)
-                tile_size = 0 if self.device.type == 'cuda' else 512
+                # CPU: Use small tiles (256) for memory efficiency and speed
+                # GPU: No tiling needed (tile=0)
+                is_gpu = self.device.type == 'cuda'
+                tile_size = 0 if is_gpu else 256
                 shared_model = RealESRGANer(
                     scale=4,
                     model_path=str(model_path),
                     model=model,  # Use the manually built model architecture
-                    tile=tile_size,  # Enable smaller tiling for CPU to reduce memory
+                    tile=tile_size,
                     tile_pad=10,
                     pre_pad=0,
-                    half=self.device.type == 'cuda',
-                    gpu_id=0 if self.device.type == 'cuda' else None,
+                    half=is_gpu,
+                    gpu_id=0 if is_gpu else None,
                 )
                 
                 # Cache the model instance
@@ -193,17 +195,23 @@ class SuperResolutionService(BaseAIService):
         self._ensure_model_loaded()
         
         try:
+            import gc
+            import time
+            start_time = time.time()
+            
             # Ensure basicsr.data.degradations exists
             if 'basicsr.data.degradations' not in sys.modules:
                 sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
             
+            is_gpu = self.device.type == 'cuda'
+            
             if isinstance(image, Image.Image):
-                # Smart optimization: Auto-resize large images transparently
-                # Use adaptive size based on device (GPU can handle larger, CPU needs smaller for speed)
-                # Reduced CPU max_size from 768 to 512 for faster processing
-                max_size = 1024 if self.device.type == 'cuda' else 512
+                # CPU: Aggressively downscale to 384px max for fast processing (output = 384*2 = 768px)
+                # GPU: Can handle 1024px (output = 1024*4 = 4096px)
+                max_size = 1024 if is_gpu else 384
                 image_resized, was_resized, original_size = self._resize_image_if_needed(image, max_size)
                 img_array = np.array(image_resized.convert('RGB'))
+                logger.info(f"Super Resolution input: {image.size} -> {image_resized.size} (GPU: {is_gpu})")
             else:
                 img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
                 original_size = None
@@ -213,20 +221,26 @@ class SuperResolutionService(BaseAIService):
             img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
             
             # Clear memory before processing
-            import gc
             gc.collect()
-            if self.device.type == 'cuda':
+            if is_gpu:
                 torch.cuda.empty_cache()
             
-            # Process with Real-ESRGAN (use torch.no_grad for inference speed)
-            # Real-ESRGAN already uses tiling internally (configured in load_model)
+            # CPU: Use outscale=2 for speed (still good quality, much faster than 4x)
+            # GPU: Use outscale=4 for maximum quality
+            outscale = 4 if is_gpu else 2
+            logger.info(f"Super Resolution: processing at {outscale}x scale...")
+            
+            # Process with Real-ESRGAN
             with torch.no_grad():
-                output, _ = self.model.enhance(img_bgr, outscale=4)
+                output, _ = self.model.enhance(img_bgr, outscale=outscale)
+            
+            elapsed = time.time() - start_time
+            logger.info(f"Super Resolution inference completed in {elapsed:.1f}s")
             
             # Clear memory after processing
             del img_bgr, img_array
             gc.collect()
-            if self.device.type == 'cuda':
+            if is_gpu:
                 torch.cuda.empty_cache()
             
             # Convert back to RGB
@@ -235,9 +249,8 @@ class SuperResolutionService(BaseAIService):
             gc.collect()
             
             result = Image.fromarray(output_rgb)
+            logger.info(f"Super Resolution output: {result.size} (total time: {time.time() - start_time:.1f}s)")
             
-            # If we downscaled input, the output is already 4x the downscaled size
-            # This is acceptable - user gets high-quality result without rejection
             return result
             
         except Exception as e:
