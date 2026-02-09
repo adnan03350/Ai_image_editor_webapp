@@ -49,12 +49,13 @@ MODEL_URL = (
 # Tile sizes – larger tiles are faster but use more memory.
 # GPU can handle 0 (no tiling) for most images; CPU needs tiles.
 GPU_TILE_SIZE = 0       # 0 = no tiling (fastest on GPU)
-CPU_TILE_SIZE = 256     # 256 px tiles keep CPU memory low
+CPU_TILE_SIZE = 384     # 384 px tiles – good balance of speed and quality
 TILE_PAD = 10           # overlap pixels between tiles
 
-# Maximum input dimension before we auto-downscale
-GPU_MAX_INPUT = 1024    # output ≈ 4096 px at 4×
-CPU_MAX_INPUT = 512     # output ≈ 2048 px at 4×  (or 1024 px at 2×)
+# Maximum input dimension before we auto-downscale.
+# Output = input × 4, so these caps control the max output size.
+GPU_MAX_INPUT = 1024    # output ≈ 4096 px
+CPU_MAX_INPUT = 768     # output ≈ 3072 px
 
 # ---------------------------------------------------------------------------
 # Singleton model holder
@@ -362,18 +363,30 @@ def upscale_image_real_esrgan(
         image_input = image_input.convert("RGB")
 
     # ------------------------------------------------------------------
-    # 3. Smart resize to prevent OOM / slow processing
+    # 3. Smart resize – cap input but GUARANTEE output > original
     # ------------------------------------------------------------------
+    orig_w, orig_h = image_input.size
     max_dim = GPU_MAX_INPUT if is_gpu else CPU_MAX_INPUT
-    img_resized, was_resized, original_size = _resize_if_needed(image_input, max_dim)
+
+    # The output will be input_dim * outscale.  We must ensure:
+    #   (a) input_dim <= max_dim  (memory safety)
+    #   (b) output_dim >= original_dim  (user gets a bigger image)
+    # If (b) would be violated, increase the allowed input size so the
+    # output is at least as large as the original.
+    min_input_needed = max(orig_w, orig_h) / outscale
+    effective_max = max(max_dim, int(min_input_needed) + 1)
+
+    img_resized, was_resized, original_size = _resize_if_needed(image_input, effective_max)
 
     logger.info(
-        "Real-ESRGAN: input %dx%d%s → upscale %dx (device=%s)",
-        image_input.size[0],
-        image_input.size[1],
+        "Real-ESRGAN: input %dx%d%s → upscale %dx (device=%s, expected output ≈ %dx%d)",
+        orig_w,
+        orig_h,
         f" (resized to {img_resized.size[0]}x{img_resized.size[1]})" if was_resized else "",
         outscale,
         _upscaler_device,
+        img_resized.size[0] * outscale,
+        img_resized.size[1] * outscale,
     )
 
     # ------------------------------------------------------------------

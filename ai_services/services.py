@@ -100,18 +100,16 @@ class SuperResolutionService(BaseAIService):
 
         Accepted kwargs
         ---------------
-        outscale : int (2 or 4, default depends on device – 4 on GPU, 2 on CPU)
+        outscale : int (2 or 4, default 4 – always 4x for best quality)
         """
         self._ensure_model_loaded()
         try:
-            from .real_esrgan import upscale_image_real_esrgan, _upscaler_device
+            from .real_esrgan import upscale_image_real_esrgan
 
-            # Determine upscale factor
-            outscale = kwargs.get("outscale", None)
-            if outscale is None:
-                outscale = 4 if _upscaler_device == "cuda" else 2
+            # Always 4x unless explicitly overridden
+            outscale = int(kwargs.get("outscale", 4))
 
-            return upscale_image_real_esrgan(image, outscale=int(outscale))
+            return upscale_image_real_esrgan(image, outscale=outscale)
 
         except Exception as e:
             logger.error(f"Super-resolution processing failed: {e}")
