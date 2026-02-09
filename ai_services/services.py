@@ -69,190 +69,50 @@ logger = logging.getLogger(__name__)
 
 
 class SuperResolutionService(BaseAIService):
-    """Service for image super-resolution using Real-ESRGAN."""
-    
-    # Shared model instance across all requests (loaded once, reused)
-    _shared_model = None
-    _model_lock = None
-    
+    """
+    Service for image super-resolution using Real-ESRGAN.
+
+    Delegates all heavy lifting to the ``real_esrgan`` module which manages
+    a global singleton model (loaded once, thread-safe, GPU/CPU auto-detect,
+    FP16, tile-based inference, graceful fallback).
+    """
+
     def load_model(self):
-        """Load Real-ESRGAN model (shared instance for performance)."""
-        # Use shared model instance to avoid reloading on every request
-        if SuperResolutionService._shared_model is not None:
-            self.model = SuperResolutionService._shared_model
-            self.model_loaded = True
-            logger.debug("Using cached Real-ESRGAN model instance")
-            return
-        
+        """Pre-load Real-ESRGAN model via the dedicated module."""
         try:
-            from realesrgan import RealESRGANer
-            import threading
-            
-            # Thread-safe model loading
-            if SuperResolutionService._model_lock is None:
-                SuperResolutionService._model_lock = threading.Lock()
-            
-            with SuperResolutionService._model_lock:
-                # Double-check after acquiring lock
-                if SuperResolutionService._shared_model is not None:
-                    self.model = SuperResolutionService._shared_model
-                    self.model_loaded = True
-                    return
-                
-                model_path = settings.AI_MODELS_DIR / 'RealESRGAN_x4plus.pth'
-                
-                # Ensure model directory exists
-                settings.AI_MODELS_DIR.mkdir(parents=True, exist_ok=True)
-                
-                # Download model if it doesn't exist or if it's corrupted
-                should_download = False
-                if not model_path.exists():
-                    should_download = True
-                    logger.info("Real-ESRGAN model not found. Downloading...")
-                else:
-                    # Check if file is valid by trying to load it
-                    try:
-                        checkpoint = torch.load(str(model_path), map_location='cpu', weights_only=False)
-                        if not isinstance(checkpoint, dict) or 'params' not in checkpoint and 'params_ema' not in checkpoint:
-                            logger.warning("Model file appears corrupted, re-downloading...")
-                            should_download = True
-                    except Exception as e:
-                        logger.warning(f"Model file appears corrupted ({e}), re-downloading...")
-                        should_download = True
-                
-                if should_download:
-                    model_url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
-                    try:
-                        response = requests.get(model_url, stream=True, timeout=300)
-                        response.raise_for_status()
-                        total_size = int(response.headers.get('content-length', 0))
-                        downloaded_size = 0
-                        with open(model_path, 'wb') as f:
-                            for chunk in response.iter_content(chunk_size=8192):
-                                f.write(chunk)
-                                downloaded_size += len(chunk)
-                                if total_size:
-                                    progress = (downloaded_size / total_size) * 100
-                                    if int(progress) % 10 == 0:
-                                        logger.info(f"Downloaded {downloaded_size / (1024*1024):.1f}MB / {total_size / (1024*1024):.1f}MB ({progress:.1f}%)")
-                        logger.info(f"Real-ESRGAN model downloaded to {model_path}")
-                    except Exception as e:
-                        logger.error(f"Failed to download Real-ESRGAN model: {e}")
-                        raise
-                
-                # Initialize RealESRGANer
-                # Manually build the model architecture to avoid the NoneType error
-                # RealESRGAN_x4plus uses RRDBNet architecture
-                from basicsr.archs.rrdbnet_arch import RRDBNet
-                
-                # Build the model architecture for RealESRGAN_x4plus
-                # Parameters: num_in_ch=3, num_out_ch=3, num_feat=64, num_block=23, num_grow_ch=32, scale=4
-                model = RRDBNet(
-                    num_in_ch=3,
-                    num_out_ch=3,
-                    num_feat=64,
-                    num_block=23,
-                    num_grow_ch=32,
-                    scale=4
-                )
-                
-                # Patch basicsr.data.degradations is already done at module level
-                # Just verify it exists before importing RealESRGANer
-                if 'basicsr.data.degradations' not in sys.modules:
-                    sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
-                    logger.info("Created basicsr.data.degradations in sys.modules during load_model")
-                
-                # Initialize RealESRGANer with the manually built model
-                # CPU: Use small tiles (256) for memory efficiency and speed
-                # GPU: No tiling needed (tile=0)
-                is_gpu = self.device.type == 'cuda'
-                tile_size = 0 if is_gpu else 256
-                shared_model = RealESRGANer(
-                    scale=4,
-                    model_path=str(model_path),
-                    model=model,  # Use the manually built model architecture
-                    tile=tile_size,
-                    tile_pad=10,
-                    pre_pad=0,
-                    half=is_gpu,
-                    gpu_id=0 if is_gpu else None,
-                )
-                
-                # Cache the model instance
-                SuperResolutionService._shared_model = shared_model
-                self.model = shared_model
-                self.model_loaded = True
-                logger.info("Super-resolution service (Real-ESRGAN) loaded and cached successfully")
+            from .real_esrgan import preload_model
+            preload_model()
+            self.model_loaded = True
+            logger.info("SuperResolutionService: Real-ESRGAN model ready")
         except ImportError:
-            logger.error("Real-ESRGAN package is required. Install with: pip install realesrgan basicsr")
+            logger.error(
+                "Real-ESRGAN package is required. "
+                "Install with: pip install realesrgan basicsr"
+            )
             raise
         except Exception as e:
             logger.error(f"Failed to load Real-ESRGAN model: {e}")
             raise
-    
+
     def process(self, image, **kwargs):
-        """Process image for super-resolution with smart optimization."""
+        """
+        Upscale *image* using Real-ESRGAN.
+
+        Accepted kwargs
+        ---------------
+        outscale : int (2 or 4, default depends on device – 4 on GPU, 2 on CPU)
+        """
         self._ensure_model_loaded()
-        
         try:
-            import gc
-            import time
-            start_time = time.time()
-            
-            # Ensure basicsr.data.degradations exists
-            if 'basicsr.data.degradations' not in sys.modules:
-                sys.modules['basicsr.data.degradations'] = types.ModuleType('degradations')
-            
-            is_gpu = self.device.type == 'cuda'
-            
-            if isinstance(image, Image.Image):
-                # CPU: Aggressively downscale to 384px max for fast processing (output = 384*2 = 768px)
-                # GPU: Can handle 1024px (output = 1024*4 = 4096px)
-                max_size = 1024 if is_gpu else 384
-                image_resized, was_resized, original_size = self._resize_image_if_needed(image, max_size)
-                img_array = np.array(image_resized.convert('RGB'))
-                logger.info(f"Super Resolution input: {image.size} -> {image_resized.size} (GPU: {is_gpu})")
-            else:
-                img_array = image if len(image.shape) == 3 else cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-                original_size = None
-                was_resized = False
-            
-            # Real-ESRGAN expects BGR format
-            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
-            
-            # Clear memory before processing
-            gc.collect()
-            if is_gpu:
-                torch.cuda.empty_cache()
-            
-            # CPU: Use outscale=2 for speed (still good quality, much faster than 4x)
-            # GPU: Use outscale=4 for maximum quality
-            outscale = 4 if is_gpu else 2
-            logger.info(f"Super Resolution: processing at {outscale}x scale...")
-            
-            # Process with Real-ESRGAN
-            with torch.no_grad():
-                output, _ = self.model.enhance(img_bgr, outscale=outscale)
-            
-            elapsed = time.time() - start_time
-            logger.info(f"Super Resolution inference completed in {elapsed:.1f}s")
-            
-            # Clear memory after processing
-            del img_bgr, img_array
-            gc.collect()
-            if is_gpu:
-                torch.cuda.empty_cache()
-            
-            # Convert back to RGB
-            output_rgb = cv2.cvtColor(output, cv2.COLOR_BGR2RGB)
-            del output
-            gc.collect()
-            
-            result = Image.fromarray(output_rgb)
-            logger.info(f"Super Resolution output: {result.size} (total time: {time.time() - start_time:.1f}s)")
-            
-            return result
-            
+            from .real_esrgan import upscale_image_real_esrgan, _upscaler_device
+
+            # Determine upscale factor
+            outscale = kwargs.get("outscale", None)
+            if outscale is None:
+                outscale = 4 if _upscaler_device == "cuda" else 2
+
+            return upscale_image_real_esrgan(image, outscale=int(outscale))
+
         except Exception as e:
             logger.error(f"Super-resolution processing failed: {e}")
             import traceback

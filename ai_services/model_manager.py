@@ -35,13 +35,16 @@ def preload_all_models():
         logger.info("=" * 60)
         
         try:
-            # Preload Super Resolution model
+            # Preload Super Resolution model (Real-ESRGAN singleton)
             try:
+                from .real_esrgan import preload_model as _preload_esrgan
+                _preload_esrgan()
+                # Also create the service wrapper so it can be cached
                 from .services import SuperResolutionService
                 service = SuperResolutionService()
-                service.load_model()
+                service.model_loaded = True  # model already loaded by preload_model()
                 _model_cache['super_resolution'] = service
-                logger.info("✅ Super Resolution model preloaded")
+                logger.info("✅ Super Resolution model preloaded (Real-ESRGAN)")
             except Exception as e:
                 logger.warning(f"⚠️  Super Resolution model preload failed: {e}")
             
