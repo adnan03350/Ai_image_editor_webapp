@@ -13,19 +13,206 @@
 <div class="max-w-7xl mx-auto px-4 py-12">
     {# Pricing/subscription UI removed: app is fully free #}
     
-    <!-- Hero Section -->
-    <div class="text-center mb-16 hero-gradient rounded-3xl p-12 backdrop-blur-xl">
-        <h1 class="text-6xl font-extrabold mb-6 text-gradient font-['Poppins'] tracking-tight">
-            AI-Powered Image Editor
+    <!-- Page intro -->
+    <div class="text-center mb-20">
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-800 dark:text-gray-200 mb-4">
+            <span id="title-word" class="inline-block min-w-[180px] sm:min-w-[220px] text-indigo-600 dark:text-indigo-400 transition-all duration-500">Transform</span> Your Photos with AI
         </h1>
-        <p class="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto mb-8 leading-relaxed">
-            Choose a processing method to transform your images with cutting-edge AI technology.
-        </p>
+        <p class="text-lg sm:text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">Professional-grade image enhancement: upscale, colorize, restore, and enhance your photos with state-of-the-art AI models.</p>
+    </div>
+    
+    <!-- Super Resolution Hero: 2-column layout (image left, content right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="0">
+        <!-- Left: Demo Before/After card -->
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/super_resolution.png" alt="Super Resolution - before and after image upscaling demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+        <!-- Right: Title, description, CTA -->
+        <div class="method-hero-content flex flex-col justify-center lg:pl-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Enhance Your Image with Super Resolution</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Upscale your images up to 4× while preserving fine details and textures. Add sharper, clearer results to low-resolution photos.</p>
+            <a href="{% url 'core:method_detail' 'super_resolution' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Super Resolution
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <!-- AI Colorization Hero: 2-column layout (description left, image right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="1">
+        <div class="method-hero-content flex flex-col justify-center lg:pr-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Add Color to Black & White Photos</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Transform black-and-white photos with realistic, natural colors using AI. Natural skin tones, vibrant backgrounds, and lifelike results.</p>
+            <a href="{% url 'core:method_detail' 'colorize' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply AI Colorization
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/ai_colorization.png" alt="AI Colorization - before and after black-and-white photo colorization demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Colorize & Restore Hero: 2-column layout (image left, content right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="2">
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/colorize%26restore.png" alt="Colorize & Restore - before and after photo restoration demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+        <div class="method-hero-content flex flex-col justify-center lg:pl-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Restore & Colorize Old Photos</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Complete restoration for damaged vintage photos: remove scratches and damage, enhance faces, and add realistic colors in one powerful pipeline.</p>
+            <a href="{% url 'core:method_detail' 'colorize_restore' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Colorize & Restore
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <!-- Face Enhancement Hero: 2-column layout (description left, image right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="3">
+        <div class="method-hero-content flex flex-col justify-center lg:pr-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Enhance Facial Details with AI</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Improve clarity and restore facial details using GFPGAN. Reduce artifacts, sharpen features, and bring out the best in portraits and photos.</p>
+            <a href="{% url 'core:method_detail' 'face_enhance' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Face Enhancement
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/face_enhancment.png" alt="Face Enhancement - before and after portrait enhancement demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Background Removal Hero: 2-column layout (image left, content right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="4">
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/bg_remove.png" alt="Background Removal - before and after background removal demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+        <div class="method-hero-content flex flex-col justify-center lg:pl-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Remove Backgrounds Instantly</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Create clean, transparent backgrounds using U²-Net AI. Perfect for product photos, portraits, and marketing assets. One-click removal with crisp edges.</p>
+            <a href="{% url 'core:method_detail' 'remove_background' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Background Removal
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <!-- Image Denoising Hero: 2-column layout (description left, image right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="5">
+        <div class="method-hero-content flex flex-col justify-center lg:pr-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Clean Up Noise & Grain</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Remove noise and grain from low-light photos, scanned documents, and old digital images. AI-powered denoising preserves detail while smoothing unwanted artifacts.</p>
+            <a href="{% url 'core:method_detail' 'denoise' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Image Denoising
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/denoising.png" alt="Image Denoising - before and after noise removal demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Sharpening Hero: 2-column layout (image left, content right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="6">
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/sharpening.png" alt="Image Sharpening - before and after sharpness enhancement demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+        <div class="method-hero-content flex flex-col justify-center lg:pl-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Sharpen Blurry Photos</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Enhance edge definition and detail visibility for slightly blurry photos. Bring back crispness and clarity while preserving natural appearance.</p>
+            <a href="{% url 'core:method_detail' 'sharpen' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Image Sharpening
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <!-- Image Compression Hero: 2-column layout (description left, image right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="7">
+        <div class="method-hero-content flex flex-col justify-center lg:pr-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Reduce File Size Without Losing Quality</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Compress images to shrink file size for web, email, or storage. Set target file size or quality level while keeping your photos sharp and clear.</p>
+            <a href="{% url 'core:method_detail' 'compress' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Image Compression
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/compression.png" alt="Image Compression - before and after file size reduction demo" class="w-full h-full object-cover">
+                    <span class="absolute top-3 left-[25%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">Before</span>
+                    <span class="absolute top-3 left-[75%] -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold bg-gray-700/90 text-white">After</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Format Conversion Hero: 2-column layout (image left, content right) -->
+    <div class="method-hero grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-32 items-center opacity-0" data-delay="8">
+        <div class="method-hero-img opacity-0">
+            <div class="rounded-[20px] overflow-hidden border-2 border-black dark:border-gray-800 bg-transparent shadow-xl">
+                <div class="relative aspect-[4/3] sm:aspect-[16/10] flex items-center justify-center">
+                    <img src="/method_imgs/format_change.png" alt="Format Conversion - convert between image formats demo" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </div>
+        <div class="method-hero-content flex flex-col justify-center lg:pl-4 opacity-0">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Convert Between Image Formats</h1>
+            <p class="text-base sm:text-lg text-gray-600 dark:text-gray-400 mb-6">Convert images between PNG, JPG, WEBP, TIFF, and BMP formats. Full quality control for compatibility with any platform or workflow.</p>
+            <a href="{% url 'core:method_detail' 'convert' %}" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 text-white font-semibold shadow-lg transition-colors">
+                Apply Format Conversion
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+        </div>
     </div>
     
     <!-- Method Selection Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12" id="methods-grid">
-        <!-- Super Resolution -->
+        {% comment %}Super Resolution - featured in hero above, card removed to avoid duplication
         {% with method='super_resolution' %}
         <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-xl sm:rounded-2xl p-4 sm:p-6 md:p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
             <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center mb-4 sm:mb-6 shadow-lg group-hover:scale-110 transition-transform">
@@ -39,8 +226,9 @@
             </div>
         </a>
         {% endwith %}
-        
-        <!-- Colorization -->
+        {% endcomment %}
+
+        {% comment %}AI Colorization - featured in hero above, card removed to avoid duplication
         {% with method='colorize' %}
         {% if method_permissions|get_item:method %}
         <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
@@ -66,195 +254,63 @@
             </div>
         {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
         {% endwith %}
-        
-        <!-- Colorize & Restore -->
+        {% endcomment %}
+
+        {% comment %}Colorize & Restore - featured in hero above, card removed to avoid duplication
         {% with method='colorize_restore' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-magic text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Colorize & Restore</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Complete restoration: remove damage, enhance faces, AND add realistic colors to black-and-white photos in one powerful pipeline.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
-        
-        <!-- Face Enhancement -->
+        {% endcomment %}
+
+        {% comment %}Face Enhancement - featured in hero above, card removed to avoid duplication
         {% with method='face_enhance' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-smile text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Face Enhancement</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance facial features using GFPGAN. Improve clarity, reduce artifacts, and restore facial details.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
-        
-        <!-- Background Removal -->
+        {% endcomment %}
+
+        {% comment %}Background Removal - featured in hero above, card removed to avoid duplication
         {% with method='remove_background' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-cut text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Background Removal</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Remove backgrounds from images using U²-Net AI model. Creates transparent backgrounds perfect for product photos and portraits.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
-        
-        <!-- Image Denoising -->
+        {% endcomment %}
+
+        {% comment %}Image Denoising - featured in hero above, card removed to avoid duplication
         {% with method='denoise' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-magic text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Image Denoising</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Remove noise and grain from images to improve quality. Perfect for low-light photos, scanned documents, and old digital images.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
-        
-        <!-- Image Sharpening -->
+        {% endcomment %}
+
+        {% comment %}Image Sharpening - featured in hero above, card removed to avoid duplication
         {% with method='sharpen' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-crosshairs text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Image Sharpening</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Enhance image sharpness and clarity. Improves edge definition and detail visibility for photos that appear slightly blurry.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
-        
-        <!-- Compression -->
+        {% endcomment %}
+
+        {% comment %}Image Compression - featured in hero above, card removed to avoid duplication
         {% with method='compress' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-compress text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Image Compression</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Compress images to reduce file size while maintaining quality. Set target file size or quality level.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
-        
-        <!-- Format Conversion -->
+        {% endcomment %}
+
+        {% comment %}Format Conversion - featured in hero above, card removed to avoid duplication
         {% with method='convert' %}
         {% if method_permissions|get_item:method %}
-        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 hover:scale-105 transition-all duration-300 border-2 border-transparent hover:border-indigo-400/50 cursor-pointer group relative" data-method="{{ method }}">
-        {% else %}
-        <div class="method-card glass-card rounded-2xl p-8 transition-all duration-300 border-2 border-transparent opacity-60 cursor-not-allowed relative locked-method" data-method="{{ method }}" data-locked="true">
-        {% endif %}
-            {% if not method_permissions|get_item:method %}
-            <div class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-2xl z-10 backdrop-blur-sm">
-                <div class="text-center">
-                    <i class="fas fa-lock text-white text-4xl mb-2"></i>
-                    <p class="text-white text-sm font-semibold">Upgrade Required</p>
-                </div>
-            </div>
-            {% endif %}
-            <div class="w-20 h-20 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform">
-                <i class="fas fa-exchange-alt text-white text-3xl"></i>
-            </div>
-            <h3 class="font-bold text-2xl mb-3 text-gray-800 dark:text-gray-200">Format Conversion</h3>
-            <p class="text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">Convert images between PNG, JPG, WEBP, TIFF, and BMP formats with quality control.</p>
-            <div class="flex items-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold">
-                <span>Learn more</span>
-                <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
-            </div>
-        {% if method_permissions|get_item:method %}</a>{% else %}</div>{% endif %}
+        <a href="{% url 'core:method_detail' method %}" class="method-card glass-card rounded-2xl p-8 ...">...</a>
+        {% else %}<div class="method-card ...">...</div>{% endif %}
         {% endwith %}
+        {% endcomment %}
         
         <!-- Removed: Pencil Sketch and Object Removal methods -->
     </div>
@@ -299,11 +355,94 @@
 .animate-bounce-in {
     animation: bounce-in 0.5s ease-out;
 }
+@keyframes fade-in-up {
+    0% {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.method-hero.animate-in {
+    animation: fade-in-up 0.7s ease-out forwards;
+}
+@keyframes slide-in-left {
+    0% {
+        opacity: 0;
+        transform: translateX(-40px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+@keyframes slide-in-right {
+    0% {
+        opacity: 0;
+        transform: translateX(40px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+.method-hero-img.animate-in {
+    animation: slide-in-left 0.6s ease-out 0.15s forwards;
+}
+.method-hero-content.animate-in {
+    animation: slide-in-right 0.6s ease-out 0.3s forwards;
+}
+/* AI Colorization, Face Enhancement, Image Denoising, Compression: content left, img right - swap directions */
+.method-hero[data-delay="1"] .method-hero-content.animate-in,
+.method-hero[data-delay="3"] .method-hero-content.animate-in,
+.method-hero[data-delay="5"] .method-hero-content.animate-in,
+.method-hero[data-delay="7"] .method-hero-content.animate-in {
+    animation: slide-in-left 0.6s ease-out 0.15s forwards;
+}
+.method-hero[data-delay="1"] .method-hero-img.animate-in,
+.method-hero[data-delay="3"] .method-hero-img.animate-in,
+.method-hero[data-delay="5"] .method-hero-img.animate-in,
+.method-hero[data-delay="7"] .method-hero-img.animate-in {
+    animation: slide-in-right 0.6s ease-out 0.3s forwards;
+}
 </style>
 
 <script>
-// Highlight selected method when returning from result page
 document.addEventListener('DOMContentLoaded', () => {
+    // Rotating synonym title
+    const titleWord = document.getElementById('title-word');
+    const synonyms = ['Transform', 'Enhance', 'Revive', 'Restore', 'Elevate', 'Refine', 'Upgrade', 'Enrich'];
+    let i = 0;
+    if (titleWord) {
+        setInterval(() => {
+            titleWord.style.opacity = '0';
+            titleWord.style.transform = 'translateY(-8px)';
+            setTimeout(() => {
+                i = (i + 1) % synonyms.length;
+                titleWord.textContent = synonyms[i];
+                titleWord.style.opacity = '1';
+                titleWord.style.transform = 'translateY(0)';
+            }, 300);
+        }, 2500);
+    }
+
+    // Method hero animations - trigger when each hero scrolls into view
+    const heroes = document.querySelectorAll('.method-hero');
+    const animateHero = (hero) => {
+        if (hero.classList.contains('animate-in')) return;
+        hero.classList.add('animate-in');
+        hero.querySelectorAll('.method-hero-img, .method-hero-content').forEach(el => el.classList.add('animate-in'));
+    };
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) animateHero(entry.target);
+        });
+    }, { threshold: 0.15, rootMargin: '0px 0px -50px 0px' });
+    heroes.forEach(hero => observer.observe(hero));
+
+    // Highlight selected method when returning from result page
     const selectedMethod = sessionStorage.getItem('selectedMethod');
     if (selectedMethod) {
         const methodCard = document.querySelector(`[data-method="${selectedMethod}"]`);

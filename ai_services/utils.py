@@ -55,39 +55,60 @@ def process_image_sync(image_id, mask_file=None):
             raise ValueError(f"Unknown process type: {processed_image.process_type}")
         
         # Try to get cached service from model manager, otherwise create new
+        # Note: colorize_restore uses file-path pipeline, not service.process()
         from .model_manager import get_cached_service
         cached_service = get_cached_service(processed_image.process_type)
-        
-        if cached_service:
-            service = cached_service
-            logger.debug(f"Using cached service for {processed_image.process_type}")
+
+        # Ensure parameters is a dict
+        params = processed_image.parameters
+        if isinstance(params, str):
+            import json
+            params = json.loads(params)
+        elif params is None:
+            params = {}
+        elif not isinstance(params, dict):
+            params = {}
+
+        service = None
+        # colorize_restore is file-path based - use special pipeline, not service
+        if processed_image.process_type == "colorize_restore":
+            from .colorize_and_restore import colorize_and_restore
+            import os
+            original_img.close()
+            original_path = processed_image.original_image.path
+            temp_path = None
+            try:
+                with Image.open(original_path) as img:
+                    max_dim = max(img.size)
+                    if max_dim > 2048:
+                        scale = 2048 / max_dim
+                        new_size = (int(img.size[0] * scale), int(img.size[1] * scale))
+                        temp_path = original_path + ".optimized.jpg"
+                        img.resize(new_size, Image.Resampling.LANCZOS).save(temp_path, quality=95)
+                        process_path = temp_path
+                    else:
+                        process_path = original_path
+                out_path = colorize_and_restore(process_path)
+                if not out_path or not os.path.exists(out_path):
+                    raise RuntimeError(f"colorize_and_restore returned invalid path: {out_path}")
+                result_img = Image.open(out_path).copy()
+            finally:
+                if temp_path and os.path.exists(temp_path):
+                    try:
+                        os.unlink(temp_path)
+                    except Exception:
+                        pass
         else:
-            service = service_class()
-            logger.debug(f"Created new service instance for {processed_image.process_type}")
-        
-        try:
-            # Ensure parameters is a dict (JSONField should return dict, but handle edge cases)
-            params = processed_image.parameters
-            if isinstance(params, str):
-                import json
-                params = json.loads(params)
-            elif params is None:
-                params = {}
-            elif not isinstance(params, dict):
-                params = {}
-            
-            # Handle mask file for object removal (passed as parameter or stored temporarily)
-            # Removed: remove_object processing
-            if False:
-                if mask_file:
-                    params['mask'] = mask_file  # Use 'mask' key for consistency
-                    params['mask_file'] = mask_file  # Also set mask_file for backward compatibility
-                elif hasattr(processed_image, '_mask_file'):
-                    params['mask'] = processed_image._mask_file
-                    params['mask_file'] = processed_image._mask_file
-            
+            # Only use cached service if it's a real service instance (not True/False)
+            if cached_service and hasattr(cached_service, 'process'):
+                service = cached_service
+                logger.debug(f"Using cached service for {processed_image.process_type}")
+            else:
+                service = service_class()
+                logger.debug(f"Created new service instance for {processed_image.process_type}")
             result_img = service.process(original_img, **params)
-            
+
+        try:
             # Save processed image
             buffer = BytesIO()
             output_format = params.get('output_format', 'PNG')
@@ -149,8 +170,9 @@ def process_image_sync(image_id, mask_file=None):
             raise
         
         finally:
-            # Cleanup service to free memory
-            del service
+            # Cleanup service to free memory (only if we used one)
+            if service is not None:
+                del service
             
     except ProcessedImage.DoesNotExist:
         logger.error(f"ProcessedImage {image_id} not found")

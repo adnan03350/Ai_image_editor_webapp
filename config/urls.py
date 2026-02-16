@@ -19,6 +19,8 @@ sitemaps = {
 }
 
 urlpatterns = [
+    # Method demo images (served from method_imgs folder)
+    path('method_imgs/<path:path>', static_serve, {'document_root': settings.BASE_DIR / 'method_imgs'}),
     # Root-level files required by Google AdSense and search crawlers
     path('ads.txt', static_serve, {'document_root': settings.STATIC_ROOT or os.path.join(settings.BASE_DIR, 'static'), 'path': 'ads.txt'}),
     path('robots.txt', robots_txt),
