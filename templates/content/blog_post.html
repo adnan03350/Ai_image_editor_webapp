@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ post.title }} | Colorify.pro Blog{% endblock %}
+
+{% block extra_head %}
+<meta name="description" content="{{ post.meta_description|default:post.title }}">
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+<meta property="og:title" content="{{ post.title }} | Colorify.pro Blog">
+<meta property="og:description" content="{{ post.meta_description|default:post.title }}">
+<meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Colorify.pro">
+<script type="application/ld+json">{{ article_schema_json|safe }}</script>
+{% endblock %}
+
+{% block content %}
+<nav class="mb-6 text-sm text-gray-600 dark:text-gray-400" aria-label="Breadcrumb">
+    <a href="{% url 'core:dashboard' %}" class="hover:text-indigo-600 dark:hover:text-indigo-400">Home</a>
+    <span class="mx-2">/</span>
+    <a href="{% url 'content:blog_index' %}" class="hover:text-indigo-600 dark:hover:text-indigo-400">Blog</a>
+    <span class="mx-2">/</span>
+    <span class="text-gray-800 dark:text-gray-200">{{ post.title|truncatewords:5 }}</span>
+</nav>
+
+<article class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <header class="mb-8">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-2">{{ post.title }}</h1>
+        <time class="text-sm text-gray-500" datetime="{{ post.date }}">{{ post.date }}</time>
+    </header>
+    <div class="prose prose-indigo dark:prose-invert max-w-none text-gray-700 dark:text-gray-300">
+        {{ post.body_html|safe }}
+    </div>
+    <p class="mt-10">
+        <a href="{% url 'content:blog_index' %}" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">← Back to Blog</a>
+    </p>
+</article>
+{% endblock %}

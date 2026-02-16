@@ -402,6 +402,31 @@ image_project/
 - **Batch Processing**: Adjust tile sizes based on available memory
 - **Worker Restart**: Celery workers restart after each task to free memory
 
+## AdSense & SEO
+
+### Which Pages Show Ads
+
+AdSense script is loaded **only** on publisher-content pages with 400+ words:
+
+- `/about-us/` · About Us
+- `/how-it-works/` · How It Works
+- `/faq/` · Frequently Asked Questions
+- `/blog/` · Blog index
+- `/blog/<slug>/` · Individual blog posts
+- `/guides/` · Guides index
+- `/guides/<slug>/` · Individual guides
+- `/editorial-policy/` · Editorial Policy
+
+**No ads** on: dashboard, method detail, upload, result, history, pricing, payment, login, register, account, settings, tools, modals, or loading screens.
+
+### How to Request AdSense Review
+
+1. **Content**: Ensure 10+ blog posts and 6+ guides exist; FAQ has 25+ questions; About and How It Works are 800+ words each.
+2. **Trust pages**: Link `/privacy-policy/`, `/terms-and-conditions/`, `/contact-us/`, `/editorial-policy/` in footer.
+3. **SEO**: Add `GOOGLE_SITE_VERIFICATION` to `.env` (value from Search Console). Submit sitemap at `https://www.colorify.pro/sitemap.xml`.
+4. **robots.txt**: Verify `/robots.txt` disallows tool/account paths; allows content pages.
+5. **Request review**: Apply at [Google AdSense](https://www.google.com/adsense/). Mention that ads appear only on content pages with substantial text.
+
 ## Security Considerations
 
 - **File Upload Validation**: Size limits and format validation

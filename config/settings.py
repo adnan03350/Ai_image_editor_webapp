@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.sites',  # Required for allauth
+    'django.contrib.sitemaps',
     
     # Third party
     'rest_framework',
@@ -67,6 +68,7 @@ INSTALLED_APPS = [
     
     # Local apps
     'core',
+    'content',
     'users',
     'ai_services',
     'payments',
@@ -101,6 +103,7 @@ TEMPLATES = [
                 # Payments UI is disabled for now (app is fully free)
                 # 'payments.context_processors.subscription_context',
                 'core.context_processors.analytics_context',
+                'core.context_processors.adsense_context',
             ],
         },
     },

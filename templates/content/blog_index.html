@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Blog - AI Image Tips & Guides | Colorify.pro{% endblock %}
+
+{% block extra_head %}
+<meta name="description" content="Tips, guides, and insights for AI image processing: colorization, upscaling, restoration, and more.">
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+{% endblock %}
+
+{% block content %}
+<nav class="mb-6 text-sm text-gray-600 dark:text-gray-400" aria-label="Breadcrumb">
+    <a href="{% url 'core:dashboard' %}" class="hover:text-indigo-600 dark:hover:text-indigo-400">Home</a>
+    <span class="mx-2">/</span>
+    <span class="text-gray-800 dark:text-gray-200">Blog</span>
+</nav>
+
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">Blog</h1>
+    <p class="text-lg text-gray-600 dark:text-gray-400 mb-10">Tips, guides, and insights for AI image processing.</p>
+
+    <div class="space-y-6">
+        {% for post in posts %}
+        <article class="glass-card rounded-2xl p-6 hover:border-indigo-400/30 transition-colors">
+            <a href="{% url 'content:blog_post' slug=post.slug %}" class="block">
+                <h2 class="text-xl font-bold text-gray-800 dark:text-gray-200 mb-2 hover:text-indigo-600 dark:hover:text-indigo-400">{{ post.title }}</h2>
+                <p class="text-gray-600 dark:text-gray-400 text-sm mb-2">{{ post.meta_description }}</p>
+                <time class="text-xs text-gray-500" datetime="{{ post.date }}">{{ post.date }}</time>
+            </a>
+        </article>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

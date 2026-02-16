@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Editorial Policy | Colorify.pro{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-6">Editorial Policy</h1>
+    <p class="text-gray-600 dark:text-gray-400 mb-8">Last updated: {% now "F j, Y" %}</p>
+
+    <article class="prose prose-indigo dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 space-y-6">
+        <section>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-200">Our Commitment</h2>
+            <p>Colorify.pro is committed to providing accurate, helpful, and original content. Our blog posts, guides, and informational pages are written to assist users in understanding AI image processing and using our tools effectively.</p>
+        </section>
+        <section>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-200">Content Standards</h2>
+            <p>We aim for content that is:</p>
+            <ul class="list-disc pl-6 space-y-2">
+                <li><strong>Accurate</strong> – Information reflects current capabilities and best practices.</li>
+                <li><strong>Helpful</strong> – Written to solve real problems and answer common questions.</li>
+                <li><strong>Original</strong> – Created by our team, not copied from other sources.</li>
+                <li><strong>Transparent</strong> – We clearly describe limitations and when results may vary.</li>
+            </ul>
+        </section>
+        <section>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-200">Advertising</h2>
+            <p>We display advertising (including Google AdSense) only on content-rich pages such as our blog, guides, FAQ, About, and How It Works pages. We do not place ads on tool interfaces, upload pages, or account screens. Our goal is to provide a clean experience where users interact with our tools without ad disruption.</p>
+        </section>
+        <section>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-200">Corrections</h2>
+            <p>If you find an error or have a suggestion, please <a href="{% url 'core:contact_us' %}" class="text-indigo-600 dark:text-indigo-400 hover:underline">contact us</a>. We will review and correct factual errors promptly.</p>
+        </section>
+    </article>
+</div>
+{% endblock %}

@@ -6,7 +6,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     ProcessedImageViewSet, dashboard, history, process_image_view, theme_toggle,
     method_detail, result_view, privacy_policy, terms_and_conditions, about_us, contact_us,
-    faq, how_it_works,
+    faq, how_it_works, editorial_policy,
 )
 
 router = DefaultRouter()
@@ -29,4 +29,5 @@ urlpatterns = [
     path('contact-us/', contact_us, name='contact_us'),
     path('faq/', faq, name='faq'),
     path('how-it-works/', how_it_works, name='how_it_works'),
+    path('editorial-policy/', editorial_policy, name='editorial_policy'),
 ]

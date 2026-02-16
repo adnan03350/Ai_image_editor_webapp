@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ guide.title }} | Colorify.pro Guides{% endblock %}
+
+{% block extra_head %}
+<meta name="description" content="{{ guide.meta_description|default:guide.title }}">
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+{% endblock %}
+
+{% block content %}
+<nav class="mb-6 text-sm text-gray-600 dark:text-gray-400" aria-label="Breadcrumb">
+    <a href="{% url 'core:dashboard' %}" class="hover:text-indigo-600 dark:hover:text-indigo-400">Home</a>
+    <span class="mx-2">/</span>
+    <a href="{% url 'content:guides_index' %}" class="hover:text-indigo-600 dark:hover:text-indigo-400">Guides</a>
+    <span class="mx-2">/</span>
+    <span class="text-gray-800 dark:text-gray-200">{{ guide.title|truncatewords:5 }}</span>
+</nav>
+
+<article class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <header class="mb-8">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-2">{{ guide.title }}</h1>
+    </header>
+    <div class="prose prose-indigo dark:prose-invert max-w-none text-gray-700 dark:text-gray-300">
+        {{ guide.body_html|safe }}
+    </div>
+    <div class="mt-10 flex gap-4">
+        <a href="{% url 'core:method_detail' guide.tool_method %}" class="px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-semibold hover:from-indigo-600 hover:to-purple-700">Use {{ guide.title }}</a>
+        <a href="{% url 'content:guides_index' %}" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline py-3">← Back to Guides</a>
+    </div>
+</article>
+{% endblock %}
