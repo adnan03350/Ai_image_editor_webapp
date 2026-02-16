@@ -5,7 +5,8 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
     ProcessedImageViewSet, dashboard, history, process_image_view, theme_toggle,
-    method_detail, result_view, privacy_policy, terms_and_conditions, about_us, contact_us
+    method_detail, result_view, privacy_policy, terms_and_conditions, about_us, contact_us,
+    faq, how_it_works,
 )
 
 router = DefaultRouter()
@@ -26,4 +27,6 @@ urlpatterns = [
     path('terms-and-conditions/', terms_and_conditions, name='terms_and_conditions'),
     path('about-us/', about_us, name='about_us'),
     path('contact-us/', contact_us, name='contact_us'),
+    path('faq/', faq, name='faq'),
+    path('how-it-works/', how_it_works, name='how_it_works'),
 ]

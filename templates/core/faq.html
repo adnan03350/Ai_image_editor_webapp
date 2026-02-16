@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Frequently Asked Questions - Colorify.pro{% endblock %}
+
+{% block adsense_script %}
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9993609099171311" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div class="text-center mb-10 sm:mb-14">
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-800 dark:text-gray-200 mb-4">Frequently Asked Questions</h1>
+        <p class="text-lg sm:text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">Find answers to common questions about our AI image processing tools, usage, and account management.</p>
+    </div>
+
+    <div class="space-y-6">
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-question-circle text-indigo-500 mr-3"></i>General
+            </h2>
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What is Colorify.pro?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Colorify.pro is a professional AI-powered image processing platform. We offer tools for photo colorization, super resolution upscaling, background removal, face enhancement, denoising, sharpening, format conversion, and compression. All tools use state-of-the-art machine learning models including Real-ESRGAN, GFPGAN, and U²-Net.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">Is Colorify.pro free to use?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Yes. Our core image processing features are free to use. You can create an account to save your processing history and download results. Registration is optional for browsing, but required when uploading and processing images.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What image formats are supported?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">We support common image formats including PNG, JPEG, JPG, and WEBP. The maximum file size is 50MB per image. For format conversion, we can output PNG, JPEG, WEBP (lossy and lossless), TIFF, and BMP.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-magic text-indigo-500 mr-3"></i>Features & Tools
+            </h2>
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What is Super Resolution and when should I use it?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Super Resolution uses Real-ESRGAN AI to upscale your images up to 4× while preserving detail and avoiding over-sharpening. It's ideal for low-resolution photos, thumbnails, or screenshots you want to print or display at higher resolution. Processing time depends on image size and whether you're using GPU or CPU.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">How does AI Colorization work?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Our colorization uses deep learning models trained on millions of color images to predict realistic colors for black-and-white photos. The AI analyzes shapes, textures, and context to apply natural skin tones, skies, vegetation, and other colors. Results work best on clear, well-lit grayscale photos.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What is Colorize & Restore?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Colorize & Restore is a combined pipeline: it first restores damaged areas (scratches, folds, spots), then colorizes the image, and finally enhances faces. It's designed for old or damaged black-and-white photos that need full restoration and colorization in one step.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">Can I remove backgrounds from images?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Yes. Our Background Removal tool uses the U²-Net AI model to detect and remove backgrounds, producing images with transparent backgrounds (PNG). This is useful for product photos, portraits, and graphics. The output maintains clean edges around the subject.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What does Face Enhancement do?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Face Enhancement uses GFPGAN to improve facial details in photos—reducing blur, restoring fine features, and fixing common artifacts. It works best on portraits and group photos with visible faces. You can adjust the enhancement strength for subtle or stronger results.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-shield-alt text-indigo-500 mr-3"></i>Privacy & Security
+            </h2>
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What happens to my uploaded images?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Your images are processed on our servers to run the AI models. We store them temporarily to provide you with processed results and history. We do not use your images for training or marketing. For full details, see our <a href="{% url 'core:privacy_policy' %}" class="text-indigo-600 dark:text-indigo-400 hover:underline">Privacy Policy</a>.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">Is my data secure?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">We use industry-standard security practices to protect your account and images. Data is transmitted over HTTPS. We recommend not uploading sensitive or confidential images if you have concerns about cloud processing.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-cog text-indigo-500 mr-3"></i>Technical
+            </h2>
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">Why does processing take a long time?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">AI models are computationally intensive. Super resolution and colorize-restore especially can take 30 seconds to several minutes depending on image size and server load. We optimize for quality and reliability. Smaller images generally process faster.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">What if processing fails?</h3>
+                    <p class="text-gray-700 dark:text-gray-300 leading-relaxed">If you see an error, try uploading a smaller image or a different format. Ensure the file is under 50MB and in a supported format. If issues persist, contact us via the <a href="{% url 'core:contact_us' %}" class="text-indigo-600 dark:text-indigo-400 hover:underline">Contact page</a> with details.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="text-center pt-6">
+            <p class="text-gray-600 dark:text-gray-400 mb-4">Still have questions?</p>
+            <a href="{% url 'core:contact_us' %}" class="inline-block px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold shadow-lg hover:shadow-xl transition-all">
+                <i class="fas fa-envelope mr-2"></i>Contact Us
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}How It Works - AI Image Processing Guide - Colorify.pro{% endblock %}
+
+{% block adsense_script %}
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9993609099171311" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div class="text-center mb-10 sm:mb-14">
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-800 dark:text-gray-200 mb-4">How It Works</h1>
+        <p class="text-lg sm:text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">A complete guide to using our AI-powered image processing tools effectively.</p>
+    </div>
+
+    <article class="space-y-8">
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-upload text-indigo-500 mr-3"></i>Getting Started
+            </h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Using Colorify.pro is straightforward. First, create a free account or sign in. Then choose a processing method, upload your image, and wait for the AI to process it. You can download your enhanced image when processing is complete.</p>
+            <ol class="list-decimal list-inside space-y-3 text-gray-700 dark:text-gray-300">
+                <li><strong>Choose a method</strong> – From the home page, select the tool that matches your goal (e.g., Super Resolution, Colorize, Background Removal).</li>
+                <li><strong>Upload your image</strong> – Click or drag-and-drop an image (PNG, JPG, WEBP, up to 50MB).</li>
+                <li><strong>Configure options</strong> – Some tools have settings (e.g., quality for compression, target format for conversion). Adjust as needed.</li>
+                <li><strong>Process</strong> – Click the process button. Processing time varies from a few seconds to a couple of minutes.</li>
+                <li><strong>Download</strong> – Once done, preview the result and download the processed image.</li>
+            </ol>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-search-plus text-indigo-500 mr-3"></i>Super Resolution (Upscaling)
+            </h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Super Resolution uses the Real-ESRGAN model to increase image resolution up to 4×. Unlike simple resizing, AI upscaling adds realistic detail and sharpness.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Best for</h3>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Low-resolution photos, thumbnails, screenshots, social media images you want to print, and any image you need at a higher resolution. Works on both color and grayscale images.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Tips</h3>
+            <ul class="list-disc list-inside space-y-2 text-gray-700 dark:text-gray-300">
+                <li>Start with the clearest source image you have—AI cannot invent detail that isn't there.</li>
+                <li>Larger input images take longer to process; smaller images are faster.</li>
+                <li>The output is always larger than the input; expect 2× or 4× dimensions.</li>
+            </ul>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-palette text-indigo-500 mr-3"></i>AI Colorization
+            </h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Our colorization AI analyzes black-and-white images and predicts natural colors for skin, sky, vegetation, clothing, and more. It uses models trained on large datasets of color images to produce realistic results.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Best for</h3>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Vintage family photos, historical images, old portraits, and any grayscale photo you want to bring to life with color.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Tips</h3>
+            <ul class="list-disc list-inside space-y-2 text-gray-700 dark:text-gray-300">
+                <li>Clear, well-lit photos with visible faces and objects give the best results.</li>
+                <li>If your photo is damaged, use Colorize & Restore instead for restoration first.</li>
+                <li>Some artistic or unusual photos may have unexpected colors; you can try different tools.</li>
+            </ul>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-cut text-indigo-500 mr-3"></i>Background Removal
+            </h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Background Removal uses the U²-Net model to separate the main subject from the background. The output is a PNG with a transparent background, ready for compositing or professional use.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Best for</h3>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Product photos for e-commerce, portraits, headshots, logos, and any image where you need to isolate the subject.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Tips</h3>
+            <ul class="list-disc list-inside space-y-2 text-gray-700 dark:text-gray-300">
+                <li>Images with clear contrast between subject and background work best.</li>
+                <li>Complex backgrounds or hair/fur may require manual touch-up in an editor.</li>
+                <li>Download as PNG to preserve transparency.</li>
+            </ul>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-compress text-indigo-500 mr-3"></i>Compression & Format Conversion
+            </h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Compression reduces file size while keeping visual quality. Format conversion lets you change between PNG, JPEG, WEBP, TIFF, and BMP. Both tools are useful for web optimization, email attachments, and archival.</p>
+            <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mt-6 mb-2">Best for</h3>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Reducing image size for websites, converting between formats for compatibility, and preparing images for specific platforms.</p>
+        </section>
+
+        <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
+                <i class="fas fa-history text-indigo-500 mr-3"></i>Processing History
+            </h2>
+            <p class="text-gray-700 dark:text-gray-300 leading-relaxed">When you're logged in, all processed images are saved to your History. You can revisit previous results, compare before and after, and re-download anytime. This helps you keep track of your work and reuse past enhancements.</p>
+        </section>
+
+        <div class="text-center pt-6">
+            <a href="{% url 'core:dashboard' %}" class="inline-block px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold shadow-lg hover:shadow-xl transition-all">
+                <i class="fas fa-rocket mr-2"></i>Start Processing
+            </a>
+        </div>
+    </article>
+</div>
+{% endblock %}

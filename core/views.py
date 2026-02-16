@@ -223,6 +223,16 @@ def about_us(request):
     return render(request, 'core/about_us.html')
 
 
+def faq(request):
+    """FAQ page with AdSense-friendly substantial content."""
+    return render(request, 'core/faq.html')
+
+
+def how_it_works(request):
+    """How It Works page - guides and tutorials."""
+    return render(request, 'core/how_it_works.html')
+
+
 def contact_us(request):
     """Contact Us page with contact form."""
     if request.method == 'POST':

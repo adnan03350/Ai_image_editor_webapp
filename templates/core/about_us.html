@@ -3,27 +3,61 @@
 
 {% block title %}About Us - Colorify.pro{% endblock %}
 
+{% block adsense_script %}
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9993609099171311" crossorigin="anonymous"></script>
+{% endblock %}
+
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-    <div class="text-center mb-8 sm:mb-12">
-        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-200 mb-4">About Colorify.pro</h1>
-        <p class="text-lg sm:text-xl text-gray-600 dark:text-gray-400">Transforming images with cutting-edge AI technology</p>
+    <div class="text-center mb-10 sm:mb-14">
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-800 dark:text-gray-200 mb-4">About Colorify.pro</h1>
+        <p class="text-lg sm:text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">Transforming images with cutting-edge AI technology—making professional photo enhancement accessible to everyone.</p>
     </div>
+
     <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 mb-8">
-        <div class="text-center">
+        <div class="text-center mb-6">
             <div class="w-24 h-24 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-xl">
                 <i class="fas fa-magic text-white text-4xl"></i>
             </div>
-            <p class="text-lg sm:text-xl text-gray-700 dark:text-gray-300 leading-relaxed">Colorify.pro is a professional AI-powered image processing platform that brings your photos to life. Whether you're restoring vintage family photos, enhancing modern images, or preparing graphics for professional use, we provide state-of-the-art tools powered by advanced machine learning models.</p>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-4">What We Do</h2>
         </div>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Colorify.pro is a professional AI-powered image processing platform that brings your photos to life. Whether you're restoring vintage family photos, enhancing modern images, upscaling low-resolution pictures, or preparing graphics for professional use, we provide state-of-the-art tools powered by advanced machine learning models.</p>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Our tools include Real-ESRGAN for super resolution upscaling, GFPGAN for face enhancement, U²-Net for background removal, and custom models for photo colorization and restoration. Each tool is designed to deliver high-quality results with a simple, user-friendly interface.</p>
     </section>
+
     <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 mb-8">
         <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-6"><i class="fas fa-bullseye text-indigo-500 mr-3"></i>Our Mission</h2>
-        <p class="text-gray-700 dark:text-gray-300 leading-relaxed">We believe everyone should have access to professional-grade image processing tools. Our mission is to democratize AI-powered image enhancement, making advanced technologies accessible to photographers, designers, historians, and anyone who wants to improve their images.</p>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">We believe everyone should have access to professional-grade image processing tools. Our mission is to democratize AI-powered image enhancement—making advanced technologies that were once limited to specialists accessible to photographers, designers, historians, genealogists, and anyone who wants to improve their images.</p>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed">By offering these tools free of charge, we aim to help preserve family memories, support creative professionals, and enable anyone to unlock the full potential of their photographs.</p>
     </section>
+
+    <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 mb-8">
+        <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-6"><i class="fas fa-cogs text-indigo-500 mr-3"></i>Our Technology</h2>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">We use industry-leading AI models and open-source research to deliver the best possible results:</p>
+        <ul class="space-y-3 text-gray-700 dark:text-gray-300 mb-4">
+            <li><strong>Real-ESRGAN</strong> – For super resolution and upscaling, trained to enhance real-world images without over-sharpening or artifacts.</li>
+            <li><strong>GFPGAN</strong> – For face enhancement and restoration, improving clarity and detail in portraits.</li>
+            <li><strong>U²-Net</strong> – For accurate background removal, producing clean edges and transparent outputs.</li>
+            <li><strong>Custom pipelines</strong> – For colorization and full photo restoration, combining multiple models for comprehensive results.</li>
+        </ul>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed">Our platform is built with Django and runs on scalable infrastructure to ensure fast, reliable processing for all users.</p>
+    </section>
+
+    <section class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 mb-8">
+        <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-6"><i class="fas fa-users text-indigo-500 mr-3"></i>Who We Serve</h2>
+        <p class="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">Colorify.pro is designed for a wide range of users:</p>
+        <ul class="space-y-2 text-gray-700 dark:text-gray-300">
+            <li><strong>Photographers</strong> – Enhance and upscale images for print or web.</li>
+            <li><strong>Genealogists & historians</strong> – Restore and colorize old family photos and archival images.</li>
+            <li><strong>Designers & marketers</strong> – Remove backgrounds, optimize images for campaigns, and convert formats.</li>
+            <li><strong>Hobbyists</strong> – Explore AI-powered editing without complex software.</li>
+        </ul>
+    </section>
+
     <section class="text-center">
         <div class="glass-card rounded-2xl sm:rounded-3xl p-8 sm:p-12">
             <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-200 mb-4">Ready to Transform Your Images?</h2>
+            <p class="text-gray-600 dark:text-gray-400 mb-6">Get started in seconds. No credit card required.</p>
             <a href="{% url 'core:dashboard' %}" class="inline-block px-6 sm:px-8 py-3 sm:py-4 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold text-base sm:text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
                 <i class="fas fa-rocket mr-2"></i>Get Started
             </a>
