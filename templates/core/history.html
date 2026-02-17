@@ -14,7 +14,7 @@
         {% for image in page_obj %}
         <div class="glass-card rounded-xl p-5 sm:p-6 hover:scale-105 transition overflow-hidden min-w-0">
             <div class="mb-4">
-                <img src="{{ image.original_image.url }}" alt="Original" class="w-full h-48 object-cover rounded-lg">
+                <img src="{% url 'core:serve_result_image' image.id 'original' %}" alt="Original" class="w-full h-48 object-cover rounded-lg">
             </div>
             <div class="mb-4">
                 <h3 class="font-semibold text-base sm:text-lg mb-2 break-words">{{ image.get_process_type_display }}</h3>
@@ -27,10 +27,10 @@
             </div>
             {% if image.status == 'completed' and image.processed_image %}
             <div class="grid grid-cols-2 gap-2">
-                <a href="{{ image.processed_image.url }}" target="_blank" class="min-h-[44px] flex items-center justify-center text-center px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition">
+                <a href="{% url 'core:result' image.id %}" target="_blank" class="min-h-[44px] flex items-center justify-center text-center px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition">
                     View
                 </a>
-                <a href="{{ image.processed_image.url }}" download class="min-h-[44px] flex items-center justify-center text-center px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition">
+                <a href="{% url 'core:serve_result_image' image.id 'processed' %}?download=1" class="min-h-[44px] flex items-center justify-center text-center px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition">
                     Download
                 </a>
             </div>

@@ -21,19 +21,25 @@ class ProcessedImageSerializer(serializers.ModelSerializer):
         read_only_fields = ('status', 'error_message', 'task_id', 'created_at', 'completed_at')
     
     def get_original_image_url(self, obj):
-        if obj.original_image:
+        """Return secure URL (ownership-checked) for original image."""
+        if obj.original_image and obj.id:
             request = self.context.get('request')
             if request:
-                return request.build_absolute_uri(obj.original_image.url)
-            return obj.original_image.url
+                from django.urls import reverse
+                return request.build_absolute_uri(
+                    reverse('core:serve_result_image', kwargs={'image_id': obj.id, 'image_type': 'original'})
+                )
         return None
     
     def get_processed_image_url(self, obj):
-        if obj.processed_image:
+        """Return secure URL (ownership-checked) for processed image."""
+        if obj.processed_image and obj.id:
             request = self.context.get('request')
             if request:
-                return request.build_absolute_uri(obj.processed_image.url)
-            return obj.processed_image.url
+                from django.urls import reverse
+                return request.build_absolute_uri(
+                    reverse('core:serve_result_image', kwargs={'image_id': obj.id, 'image_type': 'processed'})
+                )
         return None
 
 

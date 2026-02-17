@@ -5,7 +5,9 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import FileResponse, Http404
+import mimetypes
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -17,28 +19,26 @@ from .permissions import can_use_method, get_allowed_methods
 
 
 class ProcessedImageViewSet(viewsets.ModelViewSet):
-    """ViewSet for ProcessedImage model."""
+    """ViewSet for ProcessedImage model. Users can only access their own images."""
     serializer_class = ProcessedImageSerializer
-    permission_classes = []  # Allow anonymous access
+    permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        if self.request.user.is_authenticated:
-            return ProcessedImage.objects.filter(user=self.request.user)
-        return ProcessedImage.objects.none()
+        return ProcessedImage.objects.filter(user=self.request.user).order_by('-created_at')
     
     def perform_create(self, serializer):
-        user = self.request.user if self.request.user.is_authenticated else None
-        serializer.save(user=user)
+        serializer.save(user=self.request.user)
     
     @action(detail=True, methods=['get'])
     def download(self, request, pk=None):
-        """Download processed image."""
+        """Download processed image via secure URL (ownership checked by get_object)."""
         processed_image = self.get_object()
         if processed_image.processed_image and processed_image.status == 'completed':
-            response = Response({
-                'download_url': request.build_absolute_uri(processed_image.processed_image.url)
-            })
-            return response
+            from django.urls import reverse
+            secure_url = request.build_absolute_uri(
+                reverse('core:serve_result_image', kwargs={'image_id': processed_image.id, 'image_type': 'processed'})
+            ) + '?download=1'
+            return Response({'download_url': secure_url})
         return Response({'error': 'Image not available'}, status=status.HTTP_404_NOT_FOUND)
 
 
@@ -152,6 +152,29 @@ def method_detail(request, method_type):
 
 
 @login_required
+def serve_result_image(request, image_id, image_type):
+    """Serve original or processed image for a result (works when DEBUG=False)."""
+    processed_image = get_object_or_404(ProcessedImage, id=image_id, user=request.user)
+    if image_type == 'original':
+        img_field = processed_image.original_image
+    elif image_type == 'processed':
+        img_field = processed_image.processed_image
+    else:
+        raise Http404
+    if not img_field:
+        raise Http404
+    try:
+        content_type, _ = mimetypes.guess_type(str(img_field.name)) or ('image/jpeg',)
+        as_attachment = request.GET.get('download') == '1'
+        response = FileResponse(img_field.open('rb'), content_type=content_type, as_attachment=as_attachment)
+        if as_attachment:
+            response['Content-Disposition'] = f'attachment; filename="{img_field.name.split("/")[-1]}"'
+        return response
+    except (ValueError, OSError):
+        raise Http404
+
+
+@login_required
 def result_view(request, image_id):
     """Result page showing processed image with method name."""
     try:
@@ -171,21 +194,28 @@ def result_view(request, image_id):
             'convert': 'Format Conversion',
         }
         
+        # Use our serve_result_image URLs - works when DEBUG=False (media not served by Django)
+        original_url = request.build_absolute_uri(
+            f'/result/{image_id}/original/'
+        ) if processed_image.original_image else ''
+        processed_url = request.build_absolute_uri(
+            f'/result/{image_id}/processed/'
+        ) if processed_image.processed_image else ''
         context = {
             'processed_image': processed_image,
             'method_type': method_type,
             'method_name': method_names.get(method_type, method_type),
+            'original_image_url': original_url,
+            'processed_image_url': processed_url,
         }
         return render(request, 'core/result.html', context)
     except ProcessedImage.DoesNotExist:
         return redirect('core:dashboard')
 
 
+@login_required
 def history(request):
-    """History view - shows user's images if logged in."""
-    if not request.user.is_authenticated:
-        return redirect('users:login')
-
+    """History view - shows only the current user's images. Strictly filtered by ownership."""
     images = ProcessedImage.objects.filter(user=request.user).order_by('-created_at')
     paginator = Paginator(images, 12)
     page_number = request.GET.get('page', 1)
